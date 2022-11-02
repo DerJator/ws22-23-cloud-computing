@@ -1,24 +1,27 @@
 JC = javac
-CLASSPATH = out:$(shell printf %s: lib/*.jar)
-JCFLAGS = -d ./out/ -sourcepath ./src/ -cp $(CLASSPATH)
+CLASSPATH = $(DIR_OUT):$(shell printf %s: $(DIR_LIB)/*.jar)
+JCFLAGS = -d $(DIR_OUT) -sourcepath $(DIR_SRC) -classpath $(CLASSPATH)
 
 DIR_SRC := ./src
 DIR_OUT := ./out
+DIR_LIB := ./lib
 
-TARGET_MWRegistryClient := $(DIR_OUT)/mw/client/MWRegistryClient.class
+SRC_FILES := $(shell find $(DIR_SRC) -name "*.java")
+CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%))
 
+########################################
 
 .PHONY: all run-registry-client
 
-all: run-registry-client
+all: $(CLASS_FILES)
 
-run-registry-client: $(TARGET_MWRegistryClient)
-	java -cp $(CLASSPATH) mw.client.MWRegistryClient
-
-
+run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
+	java -classpath $(CLASSPATH) mw.client.MWRegistryClient
 
 $(DIR_OUT)/%.class: $(DIR_SRC)/%.java
 	$(JC) $(JCFLAGS) $<
+
+
 
 .PHONY: clean
 clean:
