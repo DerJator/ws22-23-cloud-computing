@@ -5,21 +5,20 @@ JCFLAGS = -d ./out/ -sourcepath ./src/ -cp $(CLASSPATH)
 DIR_SRC := ./src
 DIR_OUT := ./out
 
-
-
 TARGET_MWRegistryClient := $(DIR_OUT)/mw/client/MWRegistryClient.class
+
 
 .PHONY: all run-registry-client
 
-all: $(TARGET_MWRegistryClient) run-registry-client
+all: run-registry-client
 
-run-registry-client:
+run-registry-client: $(TARGET_MWRegistryClient)
 	java -cp $(CLASSPATH) mw.client.MWRegistryClient
 
 
-$(TARGET_MWRegistryClient): $(DIR_SRC)/mw/client/MWRegistryClient.java
-	$(JC) $(JCFLAGS) $<
 
+$(DIR_OUT)/%.class: $(DIR_SRC)/%.java
+	$(JC) $(JCFLAGS) $<
 
 .PHONY: clean
 clean:
