@@ -36,7 +36,7 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				return s;
 			default:
-				return null;
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -52,10 +52,9 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				return s;
 			case 404:
-				System.out.println("[404] Not Found");
-				return new String[0];
+				throw new MWWebServiceException("[404 Not Found]");
 			default:
-				return null;
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -66,16 +65,15 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				break;
 			case 400:
-				System.out.println("[400] Bad Request");
+				throw new MWWebServiceException("[400 Bad Request]");
 			case 401:
-				System.out.println("[401] Unauthorized");
-				break;
+				throw new MWWebServiceException("[401 Unauthorized]");
 			case 403:
-				System.out.println("[403] Forbidden");
-				break;
+				throw new MWWebServiceException("[403 Forbidden]");
 			case 404:
-				System.out.println("[404] Not Found");
-				break;
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -86,16 +84,15 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				break;
 			case 400:
-				System.out.println("[400] Bad Request");
+				throw new MWWebServiceException("[400 Bad Request]");
 			case 401:
-				System.out.println("[401] Unauthorized");
-				break;
+				throw new MWWebServiceException("[401 Unauthorized]");
 			case 403:
-				System.out.println("[403] Forbidden");
-				break;
+				throw new MWWebServiceException("[403 Forbidden]");
 			case 404:
-				System.out.println("[404] Not Found");
-				break;
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -111,10 +108,9 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				return s;
 			case 404:
-				System.out.println("[404] Not Found");
-				return new String[0];
+				throw new MWWebServiceException("[404 Not Found]");
 			default:
-				return null;
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -124,12 +120,12 @@ public class MWRegistryClient extends MWShell {
 		res.close();
 		switch (res.getStatus()) {
 			case 200:
-				break;
-			case 404:
-				System.out.println("[404] Not Found");
-				break;
-		}
 		return s;
+			case 404:
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
+		}
 	}
 
 	public void putValue(String group, String service, String key, String value) throws MWWebServiceException {
@@ -139,18 +135,17 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				break;
 			case 400:
-				System.out.println("[400] Bad Request");
+				throw new MWWebServiceException("[400 Bad Request]");
 			case 401:
-				System.out.println("[401] Unauthorized");
-				break;
+				throw new MWWebServiceException("[401 Unauthorized]");
 			case 403:
-				System.out.println("[403] Forbidden");
-				break;
+				throw new MWWebServiceException("[403 Forbidden]");
 			case 404:
-				System.out.println("[404] Not Found");
-				break;
+				throw new MWWebServiceException("[404 Not Found]");
 			case 413:
-				System.out.println("[413] Request Entity Too Large");
+				throw new MWWebServiceException("[413 Request Entity Too Large]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 
@@ -161,16 +156,15 @@ public class MWRegistryClient extends MWShell {
 			case 200:
 				break;
 			case 400:
-				System.out.println("[400] Bad Request");
+				throw new MWWebServiceException("[400 Bad Request]");
 			case 401:
-				System.out.println("[401] Unauthorized");
-				break;
+				throw new MWWebServiceException("[401 Unauthorized]");
 			case 403:
-				System.out.println("[403] Forbidden");
-				break;
+				throw new MWWebServiceException("[403 Forbidden]");
 			case 404:
-				System.out.println("[404] Not Found");
-				break;
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
 		}
 	}
 

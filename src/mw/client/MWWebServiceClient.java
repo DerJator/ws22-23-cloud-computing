@@ -28,11 +28,10 @@ public class MWWebServiceClient extends MWShell {
         switch (res.getStatus()) {
             case 200:
                 return s;
-            case 400:
-                System.out.println("[400] Bad Request");
-                return new String[0];
-            default:
-                return null;
+			case 400:
+				throw new MWWebServiceException("[400 Bad Request]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
         }
     }
 
@@ -44,10 +43,9 @@ public class MWWebServiceClient extends MWShell {
             case 200:
                 break;
             case 404:
-                System.out.println("[404] Bad Request");
-                break;
-            default:
-                return null;
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
         }
         return s;
     }
@@ -60,10 +58,9 @@ public class MWWebServiceClient extends MWShell {
             case 200:
                 return s;
             case 404:
-                System.out.println("[404] Not Found");
-                return new String[0];
-            default:
-                return null;
+				throw new MWWebServiceException("[404 Not Found]");
+			default:
+				throw new MWWebServiceException("[Unknown Status Code]");
         }
     }
 
