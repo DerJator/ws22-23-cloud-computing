@@ -21,6 +21,9 @@ run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
 run-webservice-client: $(DIR_OUT)/mw/client/MWWebServiceClient.class
 	java -classpath $(CLASSPATH) mw.client.MWWebServiceClient
 
+run-path-server: $(DIR_OUT)/mw/path/MWPathServer.class
+	java -classpath $(CLASSPATH) mw.path.MWPathServer
+
 $(DIR_OUT)/%.class: $(DIR_SRC)/%.java
 	$(JC) $(JCFLAGS) $<
 

@@ -6,61 +6,78 @@ import javax.ws.rs.core.Response;
 
 public class MWWebServiceClient extends MWShell {
 
-    private WebTarget client = null;
+    private WebTarget facebookClient = null;
+    private WebTarget pathClient = null;
 
     public MWWebServiceClient() {
         MWRegistryClient registryClient = new MWRegistryClient();
         String facebookAddress = null;
+        String pathAddress = null;
         try {
             facebookAddress = registryClient.getValue("i4", "facebook", "address");
+            pathAddress = registryClient.getValue("gruppe9", "path", "address");
         } catch (MWWebServiceException e) {
             e.printStackTrace();
         }
-        System.out.println(facebookAddress);
 
-        client = ClientBuilder.newClient().target(facebookAddress);
+        facebookClient = ClientBuilder.newClient().target(facebookAddress);
+        pathClient = ClientBuilder.newClient().target(pathAddress);
     }
 
     public String[] search(String string) throws MWWebServiceException {
-        Response res = client.path("search").queryParam("string", string).request().get();
+        Response res = facebookClient.path("search").queryParam("string", string).request().get();
         String[] s = res.readEntity(String[].class);
         res.close();
         switch (res.getStatus()) {
             case 200:
                 return s;
-			case 400:
-				throw new MWWebServiceException("[400 Bad Request]");
-			default:
-				throw new MWWebServiceException("[Unknown Status Code]");
+            case 400:
+                throw new MWWebServiceException("[400 Bad Request]");
+            default:
+                throw new MWWebServiceException("[Unknown Status Code]");
         }
     }
 
     public String getName(String id) throws MWWebServiceException {
-        Response res = client.path("names").path(id).request().get();
+        Response res = facebookClient.path("names").path(id).request().get();
         String s = res.readEntity(String.class);
         res.close();
         switch (res.getStatus()) {
             case 200:
                 break;
             case 404:
-				throw new MWWebServiceException("[404 Not Found]");
-			default:
-				throw new MWWebServiceException("[Unknown Status Code]");
+                throw new MWWebServiceException("[404 Not Found]");
+            default:
+                throw new MWWebServiceException("[Unknown Status Code]");
         }
         return s;
     }
 
     public String[] getFriends(String id) throws MWWebServiceException {
-        Response res = client.path("friends").path(id).request().get();
+        Response res = facebookClient.path("friends").path(id).request().get();
         String[] s = res.readEntity(String[].class);
         res.close();
         switch (res.getStatus()) {
             case 200:
                 return s;
             case 404:
-				throw new MWWebServiceException("[404 Not Found]");
-			default:
-				throw new MWWebServiceException("[Unknown Status Code]");
+                throw new MWWebServiceException("[404 Not Found]");
+            default:
+                throw new MWWebServiceException("[Unknown Status Code]");
+        }
+    }
+
+    public String[] getPath(String startID, String endID) throws MWWebServiceException {
+        Response res = pathClient.path(startID).path(endID).request().get();
+        String[] s = res.readEntity(String[].class);
+        res.close();
+        switch (res.getStatus()) {
+            case 200:
+                return s;
+            case 404:
+                throw new MWWebServiceException("[404 Not Found]");
+            default:
+                throw new MWWebServiceException("[Unknown Status Code]");
         }
     }
 
@@ -73,6 +90,7 @@ public class MWWebServiceClient extends MWShell {
                         + "  search <string>\n"
                         + "  friends <id>\n"
                         + "  get-name <id>\n"
+                        + "  path <startID> <endID>\n"
                         + "  quit");
                 break;
             case "h":
@@ -99,6 +117,15 @@ public class MWWebServiceClient extends MWShell {
                     throw new IllegalArgumentException("Usage: get-name <id>");
                 String name = getName(args[1]);
                 System.out.println(name);
+                break;
+            case "path":
+            case "p":
+                if (args.length < 3)
+                    throw new IllegalArgumentException("Usage: path <startID> <endID>");
+                String[] path = getPath(args[1], args[2]);
+                for (String s : path) {
+                    System.out.println(s);
+                }
                 break;
             case "exit":
             case "quit":
