@@ -1,5 +1,6 @@
 package mw.path;
 
+import java.io.FileNotFoundException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -36,7 +37,7 @@ public class MWPathServer {
 
     private MWWebServiceClient serviceClient;
 
-    public MWPathServer() {
+    public MWPathServer() throws FileNotFoundException {
         serviceClient = new MWWebServiceClient();
     }
 
@@ -193,7 +194,7 @@ public class MWPathServer {
         return PORT;
     }
 
-    public static void main(String[] args) throws MWWebServiceException {
+    public static void main(String[] args) throws MWWebServiceException, FileNotFoundException {
         MWRegistryClient registryClient = new MWRegistryClient();
         try {
             registryClient.createService("gruppe9", "path");

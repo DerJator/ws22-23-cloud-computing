@@ -1,6 +1,9 @@
 package mw.client;
 
+import java.io.File;
+import java.io.FileNotFoundException;
 import java.net.URI;
+import java.util.Scanner;
 
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.Entity;
@@ -17,10 +20,14 @@ public class MWRegistryClient extends MWShell {
 
 	private WebTarget client = null;
 
-	public MWRegistryClient() {
+	public MWRegistryClient() throws FileNotFoundException {
 		URI uri = UriBuilder.fromUri(URI).port(PORT).build();
 		client = ClientBuilder.newClient().target(uri).path("registry");
-		HttpAuthenticationFeature af = HttpAuthenticationFeature.basic("py29hako", "mxwdiaooxh");
+		Scanner scanner = new Scanner(new File("./.credentials.txt"));
+		String username = scanner.nextLine();
+		String password = scanner.nextLine();
+		scanner.close();
+		HttpAuthenticationFeature af = HttpAuthenticationFeature.basic(username, password);
 		client.register(af);
 	}
 
@@ -120,7 +127,7 @@ public class MWRegistryClient extends MWShell {
 		res.close();
 		switch (res.getStatus()) {
 			case 200:
-		return s;
+				return s;
 			case 404:
 				throw new MWWebServiceException("[404 Not Found]");
 			default:
@@ -295,7 +302,7 @@ public class MWRegistryClient extends MWShell {
 	// # MAIN #
 	// ########
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws FileNotFoundException {
 		MWRegistryClient registry = new MWRegistryClient();
 		registry.shell();
 	}

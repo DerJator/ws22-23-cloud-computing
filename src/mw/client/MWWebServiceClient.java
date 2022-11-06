@@ -1,5 +1,6 @@
 package mw.client;
 
+import java.io.FileNotFoundException;
 import java.util.HashSet;
 import java.util.Map;
 
@@ -19,7 +20,7 @@ public class MWWebServiceClient extends MWShell {
     private WebTarget pathClient = null;
     MWRegistryClient registryClient = null;
 
-    public MWWebServiceClient() {
+    public MWWebServiceClient() throws FileNotFoundException {
         registryClient = new MWRegistryClient();
         String facebookAddress = null;
         String pathAddress = null;
@@ -225,7 +226,7 @@ public class MWWebServiceClient extends MWShell {
         return true;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws FileNotFoundException {
         MWWebServiceClient webServiceClient = new MWWebServiceClient();
         webServiceClient.shell();
     }
