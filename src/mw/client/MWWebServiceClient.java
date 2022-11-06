@@ -1,9 +1,15 @@
 package mw.client;
 
+import java.util.HashSet;
+import java.util.Map;
+
 import javax.ws.rs.ProcessingException;
 import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.Entity;
 import javax.ws.rs.client.WebTarget;
+import javax.ws.rs.core.GenericType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Response.Status;
 
 import mw.path.MWPath;
 
@@ -71,8 +77,9 @@ public class MWWebServiceClient extends MWShell {
         }
     }
 
-    public MWPath getPath(String startID, String endID) throws MWWebServiceException {
-        Response res = pathClient.path(startID).path(endID).request().get();
+    public MWPath getPath(String startID, String endID, String batching) throws MWWebServiceException {
+        Response res = pathClient.path(startID).path(endID).queryParam("batching", batching).request()
+                .get();
         MWPath pathWrapper = null;
         try {
             pathWrapper = res.readEntity(MWPath.class);
@@ -82,8 +89,42 @@ public class MWWebServiceClient extends MWShell {
         switch (res.getStatus()) {
             case 200:
                 return pathWrapper;
+            case 400:
+                throw new MWWebServiceException("[400 Bad Request]");
             case 404:
                 throw new MWWebServiceException("[404 Not Found]");
+            default:
+                throw new MWWebServiceException(
+                        "[" + res.getStatus() + " " + Status.fromStatusCode(res.getStatus()) + "]");
+        }
+    }
+
+    public String[] getNames(String[] ids) throws MWWebServiceException {
+        Response res = facebookClient.path("names").request().post(Entity.json(ids));
+        String[] s = res.readEntity(String[].class);
+        res.close();
+        switch (res.getStatus()) {
+            case 200:
+                break;
+            case 400:
+                throw new MWWebServiceException("[400 Bad Request]");
+            default:
+                throw new MWWebServiceException("[Unknown Status Code]");
+        }
+        return s;
+    }
+
+    public Map<String, HashSet<String>> getFriends(String[] ids) throws MWWebServiceException {
+        Response res = facebookClient.path("friends").request().post(Entity.json(ids));
+        GenericType<Map<String, HashSet<String>>> type = new GenericType<Map<String, HashSet<String>>>() {
+        };
+        Map<String, HashSet<String>> m = res.readEntity(type);
+        res.close();
+        switch (res.getStatus()) {
+            case 200:
+                return m;
+            case 400:
+                throw new MWWebServiceException("[400 Bad Request]");
             default:
                 throw new MWWebServiceException("[Unknown Status Code]");
         }
@@ -98,7 +139,8 @@ public class MWWebServiceClient extends MWShell {
                         + "  search <string>\n"
                         + "  friends <id>\n"
                         + "  get-name <id>\n"
-                        + "  path <startID> <endID>\n"
+                        + "  path <startID> <endID> [batching]\n"
+                        + "  test-path\n"
                         + "  quit");
                 break;
             case "h":
@@ -127,25 +169,49 @@ public class MWWebServiceClient extends MWShell {
                 System.out.println(name);
                 break;
             case "path":
-            case "p":
+            case "p": {
                 if (args.length < 3)
-                    throw new IllegalArgumentException("Usage: path <startID> <endID>");
-                MWPath pathWrapper = getPath(args[1], args[2]);
+                    throw new IllegalArgumentException("Usage: path <startID> <endID> [batching]");
+                MWPath pathWrapper = getPath(args[1], args[2], args.length > 3 ? args[3] : "false");
                 String[] shortestPath = pathWrapper.getPath();
+                String[] names = getNames(shortestPath);
                 System.out.println("\nPath:\n");
+                int i = 0;
                 for (String s : shortestPath) {
-                    System.out.println(s + "\t" + getName(s));
+                    System.out.println(s + "\t" + names[i++]);
                 }
                 System.out.println();
                 System.out.println("Number of IDs: " + pathWrapper.getNumberOfIDs());
                 System.out.println("Number of Calls: " + pathWrapper.getNumberOfCalls());
                 System.out.println("");
-
+                break;
+            }
+            case "test-path":
+            case "tp": {
+                MWPath pathWrapper = getPath("1694452301", "100000859170147", args.length > 1 ? args[1] : "false");
+                String[] shortestPath = pathWrapper.getPath();
+                String[] names = getNames(shortestPath);
+                System.out.println("\nPath:\n");
+                int i = 0;
+                for (String s : shortestPath) {
+                    System.out.println(s + "\t" + names[i++]);
+                }
+                System.out.println();
+                System.out.println("Number of IDs: " + pathWrapper.getNumberOfIDs());
+                System.out.println("Number of Calls: " + pathWrapper.getNumberOfCalls());
+                System.out.println("");
                 registryClient.createService("gruppe9", "path");
                 registryClient.putValue("gruppe9", "path", "number-of-ids",
                         String.valueOf(pathWrapper.getNumberOfIDs()));
                 registryClient.putValue("gruppe9", "path", "number-of-calls",
                         String.valueOf(pathWrapper.getNumberOfCalls()));
+                break;
+            }
+            case "get-names":
+            case "gns":
+                break;
+            case "friends-batch":
+            case "fb":
                 break;
             case "exit":
             case "quit":
