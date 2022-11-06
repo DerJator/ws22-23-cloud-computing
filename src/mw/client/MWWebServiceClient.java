@@ -1,16 +1,20 @@
 package mw.client;
 
+import javax.ws.rs.ProcessingException;
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.WebTarget;
 import javax.ws.rs.core.Response;
+
+import mw.path.MWPath;
 
 public class MWWebServiceClient extends MWShell {
 
     private WebTarget facebookClient = null;
     private WebTarget pathClient = null;
+    MWRegistryClient registryClient = null;
 
     public MWWebServiceClient() {
-        MWRegistryClient registryClient = new MWRegistryClient();
+        registryClient = new MWRegistryClient();
         String facebookAddress = null;
         String pathAddress = null;
         try {
@@ -67,13 +71,17 @@ public class MWWebServiceClient extends MWShell {
         }
     }
 
-    public String[] getPath(String startID, String endID) throws MWWebServiceException {
+    public MWPath getPath(String startID, String endID) throws MWWebServiceException {
         Response res = pathClient.path(startID).path(endID).request().get();
-        String[] s = res.readEntity(String[].class);
+        MWPath pathWrapper = null;
+        try {
+            pathWrapper = res.readEntity(MWPath.class);
+        } catch (ProcessingException e) {
+        }
         res.close();
         switch (res.getStatus()) {
             case 200:
-                return s;
+                return pathWrapper;
             case 404:
                 throw new MWWebServiceException("[404 Not Found]");
             default:
@@ -122,10 +130,22 @@ public class MWWebServiceClient extends MWShell {
             case "p":
                 if (args.length < 3)
                     throw new IllegalArgumentException("Usage: path <startID> <endID>");
-                String[] path = getPath(args[1], args[2]);
-                for (String s : path) {
-                    System.out.println(s);
+                MWPath pathWrapper = getPath(args[1], args[2]);
+                String[] shortestPath = pathWrapper.getPath();
+                System.out.println("\nPath:\n");
+                for (String s : shortestPath) {
+                    System.out.println(s + "\t" + getName(s));
                 }
+                System.out.println();
+                System.out.println("Number of IDs: " + pathWrapper.getNumberOfIDs());
+                System.out.println("Number of Calls: " + pathWrapper.getNumberOfCalls());
+                System.out.println("");
+
+                registryClient.createService("gruppe9", "path");
+                registryClient.putValue("gruppe9", "path", "number-of-ids",
+                        String.valueOf(pathWrapper.getNumberOfIDs()));
+                registryClient.putValue("gruppe9", "path", "number-of-calls",
+                        String.valueOf(pathWrapper.getNumberOfCalls()));
                 break;
             case "exit":
             case "quit":
