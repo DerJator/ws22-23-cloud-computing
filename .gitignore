@@ -12,3 +12,9 @@ data.dump
 data-small.dump
 friends.list
 num_friends.list
+
+out/
+lib/
+facebook-api.readme
+registry-api.readme
+registry.address
