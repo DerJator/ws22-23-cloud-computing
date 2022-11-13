@@ -1,5 +1,5 @@
 JC = javac
-CLASSPATH = $(DIR_OUT):$(shell printf %s: $(DIR_LIB)/*.jar)
+CLASSPATH = $(DIR_OUT):$(shell printf %s: $(DIR_LIB)/**/*.jar)
 JCFLAGS = -d $(DIR_OUT) -sourcepath $(DIR_SRC) -classpath $(CLASSPATH)
 
 DIR_SRC := ./src
@@ -29,6 +29,13 @@ $(DIR_OUT)/%.class: $(DIR_SRC)/%.java
 
 
 
-.PHONY: clean
+.PHONY: clean info
 clean:
 	-rm -r $(DIR_OUT)
+info:
+	$(info CLASSPATH:)
+	$(info $(CLASSPATH))
+	$(info SRC_FILES:)
+	$(info $(SRC_FILES))
+	$(info CLASS_FILES:)
+	$(info $(CLASS_FILES))
