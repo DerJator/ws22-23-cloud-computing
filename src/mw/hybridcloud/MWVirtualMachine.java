@@ -6,9 +6,9 @@ public class MWVirtualMachine {
 	public final String vmName;
 	public final String address;
 	public String lastState;
-	public String cloud;
+	public MWCloudType cloud;
 
-	public MWVirtualMachine(String vmId, String vmName, String address, String cloud) {
+	public MWVirtualMachine(String vmId, String vmName, String address, MWCloudType cloud) {
 		this.vmId = vmId;
 		this.vmName = vmName;
 		this.address = address;
