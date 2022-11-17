@@ -1,0 +1,10 @@
+{
+  "imageName": "debian-img",
+  "imageId": "cb6a3ae2-635b-4b1a-ad1a-bd0450ed6338",
+  "flavorName": "tiny",
+  "flavorId":  "i4.tiny",
+  "networkName": "FindNetworkName",
+  "networkId": "FindNetworkId",
+  "securityGroup": "185437ba-e03b-4db1-b282-c0aeb516887c",
+  "keyName": "FindKeyName"
+}

@@ -1,0 +1,11 @@
+{
+  "imageName": "AmazonLinux2AMI",
+  "imageId": "ami-0c558578d577ede7e",
+  "flavorName": "nano",
+  "flavorId":  "t2.nano",
+  "networkName": "i4mw",
+  "networkId": "subnet-391f8762",
+  "securityGroup": "sg-0e0dd675",
+  "keyName": "gruppe9"
+  "region": "eu-west-1"
+}
