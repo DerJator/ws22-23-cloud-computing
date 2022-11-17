@@ -1,5 +1,5 @@
 JC = javac
-CLASSPATH = $(DIR_OUT):$(shell printf %s: $(DIR_LIB)/**/*.jar)
+CLASSPATH = $(DIR_OUT):$(shell printf %s: $(DIR_LIB)/**/*.jar).
 JCFLAGS = -d $(DIR_OUT) -sourcepath $(DIR_SRC) -classpath $(CLASSPATH)
 
 DIR_SRC := ./src
@@ -11,18 +11,21 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 
 ########################################
 
-.PHONY: all run-registry-client
+.PHONY: all run-cloud-controller
 
 all: $(CLASS_FILES)
 
-run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
-	java -classpath $(CLASSPATH) mw.client.MWRegistryClient
+run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
+	java -classpath $(CLASSPATH) mw.hybridcloud.MWCloudController
 
-run-webservice-client: $(DIR_OUT)/mw/client/MWWebServiceClient.class
-	java -classpath $(CLASSPATH) mw.client.MWWebServiceClient
+# run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
+#	java -classpath $(CLASSPATH) mw.client.MWRegistryClient
 
-run-path-server: $(DIR_OUT)/mw/path/MWPathServer.class
-	java -classpath $(CLASSPATH) mw.path.MWPathServer
+#run-webservice-client: $(DIR_OUT)/mw/client/MWWebServiceClient.class
+#	java -classpath $(CLASSPATH) mw.client.MWWebServiceClient
+
+#run-path-server: $(DIR_OUT)/mw/path/MWPathServer.class
+#	java -classpath $(CLASSPATH) mw.path.MWPathServer
 
 $(DIR_OUT)/%.class: $(DIR_SRC)/%.java
 	$(JC) $(JCFLAGS) $<
