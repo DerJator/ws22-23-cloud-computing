@@ -35,6 +35,7 @@ public class MWVirtualMachineConfig {
 		this.userDataBytes = userData.getBytes();
 		JSONParser parser = new JSONParser();
 
+
 		if(cloudType == "aws"){
 			try{
 				config = (JSONObject) parser.parse(new FileReader(awsConfigPath));
