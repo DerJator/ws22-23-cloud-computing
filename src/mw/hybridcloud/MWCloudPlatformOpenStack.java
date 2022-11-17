@@ -7,7 +7,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	@Override
 	public MWVirtualMachine startVM(MWVirtualMachineConfig conf) throws MWCloudException {
 		/*
-		 *  TODO: Implement method 
+		 * TODO: Implement method
 		 */
 		return null;
 	}
@@ -15,7 +15,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	@Override
 	public void deleteVM(MWVirtualMachine vm_ref) throws MWCloudException {
 		/*
-		 *  TODO: Implement method 
+		 * TODO: Implement method
 		 */
 		return;
 	}
@@ -23,7 +23,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	@Override
 	public List<MWVirtualMachine> listVMs() throws MWCloudException {
 		/*
-		 *  TODO: Implement method 
+		 * TODO: Implement method
 		 */
 		return null;
 	}
@@ -31,9 +31,15 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	@Override
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException {
 		/*
-		 *  TODO: Implement method 
+		 * TODO: Implement method
 		 */
 		return null;
+	}
+
+	@Override
+	public void setup(MWVirtualMachineConfig config) {
+		// TODO Auto-generated method stub
+
 	}
 
 }

@@ -1,7 +1,9 @@
 package mw.hybridcloud;
-import java.io.*;
-import org.json.simple.*;
-import org.json.simple.parser.*;
+
+import java.io.FileReader;
+
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
 
 public class MWVirtualMachineConfig {
 
@@ -9,45 +11,45 @@ public class MWVirtualMachineConfig {
 	private final String oscConfigPath = "./config-osc.json";
 
 	public String vmName;
-	
+
 	public String imageName;
 	public String imageId;
-	
+
 	public String flavorName;
 	public String flavorId;
-	
+
 	public String networkName;
 	public String networkId;
-	
+
 	public String securityGroup;
 	public String keyName;
-	
+
 	public String userData;
 	public byte[] userDataBytes;
 	public String region;
 
 	public JSONObject config;
 
-
-	public MWVirtualMachineConfig(String vmName, String userData, String cloudType){
+	public MWVirtualMachineConfig(String vmName, String userData, String cloudType) {
 		this.vmName = vmName;
 		this.userData = userData;
 		this.userDataBytes = userData.getBytes();
 		JSONParser parser = new JSONParser();
 
 
-		if(cloudType == "aws"){
-			try{
+		if (cloudType == "aws") {
+			try {
+
 				config = (JSONObject) parser.parse(new FileReader(awsConfigPath));
-			} catch(Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				System.exit(1);
 			}
 
-		} else if(cloudType == "osc") {
-			try{
+		} else if (cloudType == "osc") {
+			try {
 				config = (JSONObject) parser.parse(new FileReader(oscConfigPath));
-			} catch(Exception e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 				System.exit(1);
 			}
@@ -63,5 +65,5 @@ public class MWVirtualMachineConfig {
 		keyName = (String) config.get("keyName");
 		region = (String) config.get("region");
 	}
-	
+
 }
