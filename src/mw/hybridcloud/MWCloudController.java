@@ -1,6 +1,10 @@
 package mw.hybridcloud;
 
+import mw.client.MWRegistryClient;
+import mw.client.MWWebServiceException;
+
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.List;
@@ -14,12 +18,15 @@ public class MWCloudController {
 	private MWVirtualMachineConfig awsConfig = null;
 	private MWCloudPlatform osc = null;
 	private List<MWVirtualMachine> vmList = new ArrayList<MWVirtualMachine>();
+	private final MWRegistryClient registryClient;
 	
-	public MWCloudController() {
+	public MWCloudController() throws FileNotFoundException {
 		awsConfig = new MWVirtualMachineConfig("testname", "HelloWorld", "aws");
 		aws = new MWCloudPlatformAWS();
 		aws.setup(awsConfig);
 		//TODO: Update vmList upon creation (using DescribeInstancesRequest for AWS)
+
+		registryClient = new MWRegistryClient();
 	}
 	
 	private void startVM(String[] args) throws MWCloudException {
@@ -30,6 +37,19 @@ public class MWCloudController {
 			} else {
 				MWVirtualMachine newVm = aws.startVM(awsConfig);
 				vmList.add(newVm);
+				// Register vm
+				try {
+					registryClient.createService("gruppe9", "twitter");
+				} catch (MWWebServiceException e) {
+					// TODO: If service already exists, continue
+					e.printStackTrace();
+				}
+				try {
+					registryClient.putValue("gruppe9", "twitter", newVm.vmId, newVm.address);
+				} catch (MWWebServiceException e) {
+					e.printStackTrace();
+				}
+
 			}
 		}
 	}
@@ -39,6 +59,12 @@ public class MWCloudController {
 			for(MWVirtualMachine vm : vmList){
 				if(vm.vmName.equals(args[1]) || vm.vmId.equals(args[1])){
 					aws.deleteVM(vm);
+					// Deregister vm
+					try {
+						registryClient.deleteValue("gruppe9", "twitter", vm.vmId);
+					} catch (MWWebServiceException e) {
+						e.printStackTrace();
+					}
 					break;
 				}
 			}
@@ -183,7 +209,7 @@ public class MWCloudController {
 		return true;
 	}
 	
-	public static void main(String[] args) {
+	public static void main(String[] args) throws FileNotFoundException {
 		MWCloudController cloudController = new MWCloudController();
 		cloudController.shell();
 	}
