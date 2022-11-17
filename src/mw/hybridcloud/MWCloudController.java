@@ -18,7 +18,7 @@ public class MWCloudController {
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
 	private final MWRegistryClient registryClient;
 
-	public MWCloudController() {
+	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
 		osc = new MWCloudPlatformOpenStack();
 		registryClient = new MWRegistryClient();
