@@ -22,40 +22,28 @@ import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 
 public class MWCloudPlatformAWS implements MWCloudPlatform {
 
-	private MWVirtualMachineConfig config;
 	private Ec2Client ec2;
 	private TagSpecification spec;
 	private Region region;
 
 	public MWCloudPlatformAWS() {
-
-	}
-
-	@Override
-	public void setup(MWVirtualMachineConfig config) {
-		this.config = config;
-		if (config.region.equals("eu-west-1")) {
-			region = Region.EU_WEST_1;
-		} else {
-			System.out.println("You selected a region different from 'eu-west-1'. This is not possible.");
-			System.exit(1);
-		}
+		region = Region.EU_WEST_1;
 		// Setup region
 		ec2 = Ec2Client.builder()
 				.region(region)
 				.build();
 
+	}
+
+
+	@Override
+	public MWVirtualMachine startVM(MWVirtualMachineConfig config) throws MWCloudException {
 		// Setup name
 		Tag tag = Tag.builder().key("Name").value(config.vmName).build();
 		spec = TagSpecification.builder()
 				.tags(tag)
 				.resourceType("instance")
 				.build();
-	}
-
-	@Override
-	public MWVirtualMachine startVM(MWVirtualMachineConfig conf) throws MWCloudException {
-
 		// Send request to start an instance
 		RunInstancesRequest runRequest = RunInstancesRequest.builder()
 				.imageId(config.imageId)
@@ -63,11 +51,11 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 				.instanceType(config.flavorId)
 				.minCount(1)
 				.maxCount(1)
-				.keyName(conf.keyName)
-				.userData(Base64.getEncoder().encodeToString(conf.userDataBytes))
+				.keyName(config.keyName)
+				.userData(Base64.getEncoder().encodeToString(config.userDataBytes))
 				.monitoring(RunInstancesMonitoringEnabled.builder().enabled(true).build()) // Für 7.5 ECTS
-				.securityGroupIds(conf.securityGroup)
-				.subnetId(conf.networkId)
+				.securityGroupIds(config.securityGroup)
+				.subnetId(config.networkId)
 				.build();
 
 		RunInstancesResponse runResponse = ec2.runInstances(runRequest);
@@ -91,7 +79,7 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 			MWCloudException exception = new MWCloudException(e.awsErrorDetails().errorMessage(), e);
 			throw (exception);
 		}
-		MWVirtualMachine newVM = new MWVirtualMachine(instanceId, conf.vmName, "ADDRESS", "aws");
+		MWVirtualMachine newVM = new MWVirtualMachine(instanceId, config.vmName, "ADDRESS", MWCloudType.AWS);
 		// TODO: ask state for this VM and enter it onto MWVM object
 		// newVM.lastState =
 

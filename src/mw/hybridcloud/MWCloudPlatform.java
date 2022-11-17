@@ -11,6 +11,4 @@ public interface MWCloudPlatform {
 	public List<MWVirtualMachine> listVMs() throws MWCloudException;
 
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException;
-
-	public void setup(MWVirtualMachineConfig config);
 }
