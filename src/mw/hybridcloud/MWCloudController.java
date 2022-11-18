@@ -43,18 +43,21 @@ public class MWCloudController {
 			userData = args[2];
 
 		MWVirtualMachine vm = null;
+		MWCloudType cloudType = null;
 
 		if (platform instanceof MWCloudPlatformAWS) {
-			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, MWCloudType.AWS);
-			vm = aws.startVM(config);
+			cloudType = MWCloudType.AWS;
 		} else if (platform instanceof MWCloudPlatformOpenStack) {
-			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, MWCloudType.OSC);
-			vm = osc.startVM(config);
+			cloudType = MWCloudType.OSC;
 		}
 
-		if (knownVMs.putIfAbsent(vm.vmName, vm) != null) {
-			System.out.println(String.format("VM '%s' already exists.", vm.vmName));
+		if (knownVMs.containsKey(vmName)) {
+			System.out.println(String.format("VM '%s' already exists. VM is not created!", vmName));
+			return;
 		} else {
+			// Start VM
+			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, cloudType);
+			vm = platform.startVM(config);
 			// Register vm
 			try {
 				registryClient.createService("gruppe9", "twitter");

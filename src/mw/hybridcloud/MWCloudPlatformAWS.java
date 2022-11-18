@@ -60,7 +60,7 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 		RunInstancesResponse runResponse = ec2.runInstances(runRequest);
 		Instance instance = runResponse.instances().get(0);
 		MWVirtualMachine newVM = new MWVirtualMachine(instance.instanceId(), config.vmName,
-				                                      instance.publicIpAddress(), MWCloudType.AWS);
+				                                      "unknown", MWCloudType.AWS);
 		// TODO: ask state for this VM and enter it onto MWVM object
 		// newVM.lastState =
 
