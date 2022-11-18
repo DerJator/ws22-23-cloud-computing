@@ -2,6 +2,7 @@ package mw.hybridcloud;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.ArrayList;
 
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
@@ -23,7 +24,6 @@ import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 	private Ec2Client ec2;
-	private TagSpecification spec;
 	private Region region;
 
 	public MWCloudPlatformAWS() {
@@ -32,7 +32,6 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 		ec2 = Ec2Client.builder()
 				.region(region)
 				.build();
-
 	}
 
 
@@ -40,7 +39,7 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 	public MWVirtualMachine startVM(MWVirtualMachineConfig config) throws MWCloudException {
 		// Setup name
 		Tag tag = Tag.builder().key("Name").value(config.vmName).build();
-		spec = TagSpecification.builder()
+		TagSpecification spec = TagSpecification.builder()
 				.tags(tag)
 				.resourceType("instance")
 				.build();
@@ -59,27 +58,9 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 				.build();
 
 		RunInstancesResponse runResponse = ec2.runInstances(runRequest);
-		String instanceId = runResponse.instances().get(0).instanceId();
-		DescribeInstancesRequest describeRequest = DescribeInstancesRequest.builder().build();
-		DescribeInstancesResponse response = ec2.describeInstances(describeRequest);
-		try {
-			// TODO: Move this to update function of VM states (not yet existing) and print
-			// here only the info for new VM
-			for (Reservation reservation : response.reservations()) {
-				for (Instance instance : reservation.instances()) {
-					System.out.println("Instance Id is " + instance.instanceId());
-					System.out.println("Image id is " + instance.imageId());
-					System.out.println("Instance type is " + instance.instanceType());
-					System.out.println("Instance state name is " + instance.state().name());
-					System.out.println("monitoring information is " + instance.monitoring().state());
-					System.out.println("###################");
-				}
-			}
-		} catch (Ec2Exception e) {
-			MWCloudException exception = new MWCloudException(e.awsErrorDetails().errorMessage(), e);
-			throw (exception);
-		}
-		MWVirtualMachine newVM = new MWVirtualMachine(instanceId, config.vmName, "ADDRESS", MWCloudType.AWS);
+		Instance instance = runResponse.instances().get(0);
+		MWVirtualMachine newVM = new MWVirtualMachine(instance.instanceId(), config.vmName,
+				                                      instance.publicIpAddress(), MWCloudType.AWS);
 		// TODO: ask state for this VM and enter it onto MWVM object
 		// newVM.lastState =
 
@@ -117,10 +98,36 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 	@Override
 	public List<MWVirtualMachine> listVMs() throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
-		return null;
+		DescribeInstancesRequest describeRequest = DescribeInstancesRequest.builder().build();
+		DescribeInstancesResponse response = ec2.describeInstances(describeRequest);
+		List<MWVirtualMachine> vmList = new ArrayList<MWVirtualMachine>();
+		MWVirtualMachine vm = null;
+		String instanceName = "unknown-name";
+		String instanceState = "unknown";
+		try {
+			for (Reservation reservation : response.reservations()) {
+				for (Instance instance : reservation.instances()) {
+					for (Tag tag : instance.tags()) {
+						if(tag.key().equals("Name")) {
+							instanceName = tag.value();
+						}
+					}
+					vm = new MWVirtualMachine(instance.instanceId(),
+							instanceName,
+							instance.publicIpAddress(),
+							MWCloudType.AWS);
+
+					instanceState = instance.state().name().toString();
+					vm.setLastState(MWVirtualMachineState.getStateAWS(instanceState));
+					vmList.add(vm);
+				}
+			}
+		} catch (Ec2Exception e) {
+			MWCloudException exception = new MWCloudException(e.awsErrorDetails().errorMessage(), e);
+			throw (exception);
+		}
+
+		return vmList;
 	}
 
 	@Override
