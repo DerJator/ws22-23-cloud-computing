@@ -1,6 +1,10 @@
 package mw.hybridcloud;
 
+import mw.client.MWRegistryClient;
+import mw.client.MWWebServiceException;
+
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.HashMap;
@@ -12,10 +16,12 @@ public class MWCloudController {
 	private MWCloudPlatform aws = null;
 	private MWCloudPlatform osc = null;
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
+	private final MWRegistryClient registryClient;
 
-	public MWCloudController() {
+	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
 		osc = new MWCloudPlatformOpenStack();
+		registryClient = new MWRegistryClient();
 		// TODO: Update vmList upon creation (using DescribeInstancesRequest for AWS)
 	}
 
@@ -48,6 +54,18 @@ public class MWCloudController {
 					break;
 			}
 		} else {
+			// Register vm
+			try {
+				registryClient.createService("gruppe9", "twitter");
+			} catch (MWWebServiceException e) {
+				// TODO: If service already exists, continue
+				e.printStackTrace();
+			}
+			try {
+				registryClient.putValue("gruppe9", "twitter", vm.vmId, vm.address);
+			} catch (MWWebServiceException e) {
+				e.printStackTrace();
+			}
 			System.out.println(String.format("Created VM '%s'", vm.vmName));
 		}
 	}
@@ -70,6 +88,12 @@ public class MWCloudController {
 			case OSC:
 				osc.deleteVM(vm);
 				break;
+		}
+		// Deregister vm
+		try {
+			registryClient.deleteValue("gruppe9", "twitter", vm.vmId);
+		} catch (MWWebServiceException e) {
+			e.printStackTrace();
 		}
 	}
 
@@ -216,7 +240,7 @@ public class MWCloudController {
 		return true;
 	}
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws FileNotFoundException {
 		MWCloudController cloudController = new MWCloudController();
 		cloudController.shell();
 	}

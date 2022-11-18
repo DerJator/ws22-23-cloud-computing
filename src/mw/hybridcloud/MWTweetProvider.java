@@ -2,6 +2,7 @@ package mw.hybridcloud;
 
 import org.glassfish.jersey.client.ClientProperties;
 
+import java.io.FileNotFoundException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.util.*;
@@ -88,26 +89,30 @@ public class MWTweetProvider {
 	private Map<String, List<MWWorkerThread>> workers = new HashMap<>();
 
 
-	public MWTweetProvider(String tweetsFile, int threadsPerTarget) {
+	public MWTweetProvider(String tweetsFile, int threadsPerTarget) throws FileNotFoundException {
 		reader = new MWTweetReader(tweetsFile);
 		targetSource = new MWTweetTargetSource();
 
 		this.threadsPerTarget = threadsPerTarget;
 	}
 
-	public void start() {
+	public void start() throws FileNotFoundException {
 		refreshTargets();
 
 		TimerTask refreshTask = new TimerTask() {
 			@Override
 			public void run() {
-				refreshTargets();
+				try {
+					refreshTargets();
+				} catch (FileNotFoundException e) {
+					throw new RuntimeException(e);
+				}
 			}
 		};
 		new Timer().schedule(refreshTask, TARGET_REFRESH_DELAY_IN_MS, TARGET_REFRESH_DELAY_IN_MS);
 	}
 
-	private void refreshTargets() {
+	private void refreshTargets() throws FileNotFoundException {
 		List<String> tweetTargets = targetSource.queryTweetTargets();
 		if (tweetTargets == null) {
 			// Something went wrong, keep old targets for now ...
@@ -147,7 +152,7 @@ public class MWTweetProvider {
 		return workerThread;
 	}
 
-	public static void main(String [] args) {
+	public static void main(String [] args) throws FileNotFoundException {
 		if (args.length < 1) {
 			System.out.println("usage: " + MWTweetProvider.class + " <tweet_file> [<threads_per_target>]");
 			System.exit(1); 
