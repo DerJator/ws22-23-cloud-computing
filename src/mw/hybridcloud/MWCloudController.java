@@ -9,6 +9,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+
 
 public class MWCloudController {
 
@@ -22,7 +25,13 @@ public class MWCloudController {
 		aws = new MWCloudPlatformAWS();
 		osc = new MWCloudPlatformOpenStack();
 		registryClient = new MWRegistryClient();
-		// TODO: Update vmList upon creation (using DescribeInstancesRequest for AWS)
+		try {
+			aws.listVMs().toString();
+			updateMap(aws.listVMs());
+			// TODO: updateMap(osc.listVMs());
+		} catch (MWCloudException e){
+			e.printStackTrace();
+		}
 	}
 
 	private void startVM(String[] args) throws MWCloudException {
@@ -36,23 +45,15 @@ public class MWCloudController {
 		MWVirtualMachine vm = null;
 
 		if (platform instanceof MWCloudPlatformAWS) {
-			MWVirtualMachineConfig conf = new MWVirtualMachineConfig(vmName, userData, MWCloudType.AWS);
-			vm = aws.startVM(conf);
+			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, MWCloudType.AWS);
+			vm = aws.startVM(config);
 		} else if (platform instanceof MWCloudPlatformOpenStack) {
-			MWVirtualMachineConfig conf = new MWVirtualMachineConfig(vmName, userData, MWCloudType.OSC);
-			vm = osc.startVM(conf);
+			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, MWCloudType.OSC);
+			vm = osc.startVM(config);
 		}
 
 		if (knownVMs.putIfAbsent(vm.vmName, vm) != null) {
 			System.out.println(String.format("VM '%s' already exists.", vm.vmName));
-			switch (vm.cloud) {
-				case AWS:
-					aws.deleteVM(vm);
-					break;
-				case OSC:
-					osc.deleteVM(vm);
-					break;
-			}
 		} else {
 			// Register vm
 			try {
@@ -98,14 +99,13 @@ public class MWCloudController {
 	}
 
 	private void listVMs(String[] args) throws MWCloudException {
-		knownVMs.forEach((vmName, vm) -> {
-			System.out.println("____________");
-			System.out.println("");
-			System.out.println("NAME: " + vmName);
-			System.out.println("ID: " + vm.vmId);
-			System.out.println("STATUS: " + vm.lastState);
-			System.out.println("");
-		});
+		List<MWVirtualMachine> updatedVmList = platform.listVMs();
+		updateMap(updatedVmList);
+		updatedVmList.forEach((vm) -> System.out.println(vm.toString()));
+	}
+
+	private void updateMap(List<MWVirtualMachine> updatedVmList) {
+		updatedVmList.forEach((vm) -> knownVMs.put(vm.vmName, vm));
 	}
 
 	private void getCPUUsage(String[] args) throws MWCloudException {
@@ -208,25 +208,29 @@ public class MWCloudController {
 				break;
 			case "start-vm":
 			case "start":
-				startVM(args);
+				if(this.platform != null) startVM(args);
+				else System.out.println("Please set a platform first!");
 				break;
 			case "delete-vm":
 			case "delete-vms":
 			case "delete":
 			case "del":
-				deleteVM(args);
+				if(this.platform != null) deleteVM(args);
+				else System.out.println("Please set a platform first!");
 				break;
 			case "list-vms":
 			case "list":
 			case "lv":
 			case "ls":
-				listVMs(args);
+				if(this.platform != null) listVMs(args);
+				else System.out.println("Please set a platform first!");
 				break;
 			case "get-cpu":
 			case "get-cpuu":
 			case "get-cpuusage":
 			case "gc":
-				getCPUUsage(args);
+				if(this.platform != null) getCPUUsage(args);
+				else System.out.println("Please set a platform first!");
 				break;
 			case "exit":
 			case "quit":
