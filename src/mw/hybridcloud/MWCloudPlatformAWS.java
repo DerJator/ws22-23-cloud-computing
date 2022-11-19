@@ -6,9 +6,12 @@ import java.util.ArrayList;
 
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.waiters.Ec2Waiter;
+import software.amazon.awssdk.core.waiters.WaiterResponse;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
 import software.amazon.awssdk.services.ec2.model.Ec2Exception;
+import software.amazon.awssdk.services.ec2.model.Filter;
 import software.amazon.awssdk.services.ec2.model.Instance;
 import software.amazon.awssdk.services.ec2.model.InstanceStateChange;
 import software.amazon.awssdk.services.ec2.model.Reservation;
@@ -24,19 +27,25 @@ import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 	private Ec2Client ec2;
+	private Ec2Waiter ec2Waiter;
 	private Region region;
 
 	public MWCloudPlatformAWS() {
-		region = Region.EU_WEST_1;
 		// Setup region
+		region = Region.EU_WEST_1;
 		ec2 = Ec2Client.builder()
 				.region(region)
+				.build();
+		//Setup waiter
+		ec2Waiter = Ec2Waiter.builder()
+				.client(ec2)
 				.build();
 	}
 
 
 	@Override
 	public MWVirtualMachine startVM(MWVirtualMachineConfig config) throws MWCloudException {
+
 		// Setup name
 		Tag tag = Tag.builder().key("Name").value(config.vmName).build();
 		TagSpecification spec = TagSpecification.builder()
@@ -59,10 +68,14 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 		RunInstancesResponse runResponse = ec2.runInstances(runRequest);
 		Instance instance = runResponse.instances().get(0);
-		MWVirtualMachine newVM = new MWVirtualMachine(instance.instanceId(), config.vmName,
+		String instanceId = instance.instanceId();
+		MWVirtualMachine newVM = new MWVirtualMachine(instanceId, config.vmName,
 				                                      "unknown", MWCloudType.AWS);
-		// TODO: ask state for this VM and enter it onto MWVM object
-		// newVM.lastState =
+		DescribeInstancesRequest describeRequest = DescribeInstancesRequest.builder()
+				.filters(Filter.builder().name("instance-id").values(instanceId).build())
+				.build();
+		WaiterResponse waitResponse = ec2Waiter.waitUntilInstanceRunning(describeRequest);
+		newVM.lastState = MWVirtualMachineState.RUNNING;
 
 		return newVM;
 	}

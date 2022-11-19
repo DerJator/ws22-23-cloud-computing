@@ -58,6 +58,7 @@ public class MWCloudController {
 			// Start VM
 			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, cloudType);
 			vm = platform.startVM(config);
+			knownVMs.put(vmName, vm);
 			// Register vm
 			try {
 				registryClient.createService("gruppe9", "twitter");
