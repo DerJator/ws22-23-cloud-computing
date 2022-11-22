@@ -11,10 +11,13 @@ import java.util.Scanner;
 import mw.client.MWWebServiceException;
 import org.openstack4j.api.Builders;
 import org.openstack4j.api.OSClient.OSClientV3;
+import org.openstack4j.api.types.Facing;
 import org.openstack4j.model.common.Identifier;
 import org.openstack4j.model.compute.Address;
 import org.openstack4j.model.compute.Server;
 import org.openstack4j.model.compute.ServerCreate;
+import org.openstack4j.model.identity.v3.Endpoint;
+import org.openstack4j.model.identity.v3.Service;
 import org.openstack4j.model.network.NetFloatingIP;
 import org.openstack4j.model.network.Port;
 import org.openstack4j.model.network.options.PortListOptions;
@@ -28,6 +31,7 @@ import javax.ws.rs.core.Response;
 public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 
 	private final OSClientV3 oscClient;
+	private String metricServiceUrl;
 
 	public MWCloudPlatformOpenStack() throws FileNotFoundException {
 		Identifier userDomainName = Identifier.byName("Default");
@@ -41,6 +45,19 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				.credentials(username, password, userDomainName)
 				.scopeToProject(projecIdentifier)
 				.authenticate();
+
+		List<? extends Service> serviceCatalog = oscClient.identity().tokens()
+				.getServiceCatalog(oscClient.getToken().getId());
+		for (Service s : serviceCatalog) {
+			if (s.getType().equals("metric")) {
+				for (Endpoint ep : s.getEndpoints()) {
+					if (ep.getIface() == Facing.PUBLIC) {
+						metricServiceUrl = ep.getUrl().toString();
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	@Override
