@@ -2,11 +2,13 @@ package mw.hybridcloud;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Scanner;
 
+import mw.client.MWWebServiceException;
 import org.openstack4j.api.Builders;
 import org.openstack4j.api.OSClient.OSClientV3;
 import org.openstack4j.model.common.Identifier;
@@ -17,6 +19,11 @@ import org.openstack4j.model.network.NetFloatingIP;
 import org.openstack4j.model.network.Port;
 import org.openstack4j.model.network.options.PortListOptions;
 import org.openstack4j.openstack.OSFactory;
+import software.amazon.awssdk.services.cloudwatch.model.Datapoint;
+
+import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.WebTarget;
+import javax.ws.rs.core.Response;
 
 public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 
@@ -100,15 +107,47 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 			vm.setLastState(MWVirtualMachineState.getStateOSC(s.getStatus().toString()));
 			vms.add(vm);
 		}
-
 		return vms;
 	}
 
 	@Override
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
-		return null;
+		WebTarget gnocciClient = ClientBuilder
+				.newClient()
+				.target("https://i4cloud1.informatik.uni-erlangen.de:8041")
+				.path("v1");
+		String authToken = oscClient.getToken().getId();
+
+		Response res = gnocciClient
+				.path("resource/instance")
+				.path(vm.vmId)
+				.request()
+				.header("X-Auth-Token", authToken)
+				.get();
+		MWGnocchiInstanceResource resource = res.readEntity(MWGnocchiInstanceResource.class);
+		res.close();
+		if (res.getStatus() != 200) throw new MWCloudException("Cannot read GnocchiInstanceResource");
+		String metricId = resource.getMetrics().get("cpu");
+
+		res = gnocciClient
+				.path("metric")
+				.path(metricId)
+				.path("measures")
+				.queryParam("start", String.format("-%sseconds", seconds))
+				.queryParam("granularity", "10")
+				.queryParam("aggregation", "rate:mean")
+				.request()
+				.header("X-Auth-Token", authToken)
+				.get();
+		String[][] cpuMetric = res.readEntity(String[][].class);
+		res.close();
+		if (res.getStatus() != 200) throw new MWCloudException("Cannot read CPU metric");
+
+		double average = 0.0;
+		for (String[] dp : cpuMetric) {
+			average += Double.parseDouble(dp[2]);
+		}
+		average /= cpuMetric.length;
+		return average;
 	}
 }
