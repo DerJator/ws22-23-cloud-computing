@@ -104,7 +104,6 @@ public class MWCloudController {
 
 	private void listVMs(String[] args) throws MWCloudException {
 		List<MWVirtualMachine> updatedVmList = platform.listVMs();
-		updateMap(updatedVmList);
 		updatedVmList.forEach((vm) -> System.out.println(vm.toString()));
 	}
 
