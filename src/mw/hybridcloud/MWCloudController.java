@@ -1,17 +1,15 @@
 package mw.hybridcloud;
 
-import mw.client.MWRegistryClient;
-import mw.client.MWWebServiceException;
-
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
-import java.util.ArrayList;
+import java.util.Map;
 
+import mw.client.MWRegistryClient;
+import mw.client.MWWebServiceException;
 
 public class MWCloudController {
 
@@ -28,8 +26,8 @@ public class MWCloudController {
 		try {
 			aws.listVMs().toString();
 			updateMap(aws.listVMs());
-			// TODO: updateMap(osc.listVMs());
-		} catch (MWCloudException e){
+			updateMap(osc.listVMs());
+		} catch (MWCloudException e) {
 			e.printStackTrace();
 		}
 	}
@@ -100,6 +98,8 @@ public class MWCloudController {
 		} catch (MWWebServiceException e) {
 			e.printStackTrace();
 		}
+
+		knownVMs.remove(vmName);
 	}
 
 	private void listVMs(String[] args) throws MWCloudException {
@@ -212,29 +212,37 @@ public class MWCloudController {
 				break;
 			case "start-vm":
 			case "start":
-				if(this.platform != null) startVM(args);
-				else System.out.println("Please set a platform first!");
+				if (this.platform != null)
+					startVM(args);
+				else
+					System.out.println("Please set a platform first!");
 				break;
 			case "delete-vm":
 			case "delete-vms":
 			case "delete":
 			case "del":
-				if(this.platform != null) deleteVM(args);
-				else System.out.println("Please set a platform first!");
+				if (this.platform != null)
+					deleteVM(args);
+				else
+					System.out.println("Please set a platform first!");
 				break;
 			case "list-vms":
 			case "list":
 			case "lv":
 			case "ls":
-				if(this.platform != null) listVMs(args);
-				else System.out.println("Please set a platform first!");
+				if (this.platform != null)
+					listVMs(args);
+				else
+					System.out.println("Please set a platform first!");
 				break;
 			case "get-cpu":
 			case "get-cpuu":
 			case "get-cpuusage":
 			case "gc":
-				if(this.platform != null) getCPUUsage(args);
-				else System.out.println("Please set a platform first!");
+				if (this.platform != null)
+					getCPUUsage(args);
+				else
+					System.out.println("Please set a platform first!");
 				break;
 			case "exit":
 			case "quit":
