@@ -1,31 +1,100 @@
 package mw.hybridcloud;
 
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Scanner;
+
+import org.openstack4j.api.Builders;
+import org.openstack4j.api.OSClient.OSClientV3;
+import org.openstack4j.model.common.Identifier;
+import org.openstack4j.model.compute.Address;
+import org.openstack4j.model.compute.Server;
+import org.openstack4j.model.compute.ServerCreate;
+import org.openstack4j.model.network.NetFloatingIP;
+import org.openstack4j.model.network.Port;
+import org.openstack4j.model.network.options.PortListOptions;
+import org.openstack4j.openstack.OSFactory;
 
 public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 
+	private final OSClientV3 oscClient;
+
+	public MWCloudPlatformOpenStack() throws FileNotFoundException {
+		Identifier userDomainName = Identifier.byName("Default");
+		Identifier projecIdentifier = Identifier.byId("69776f043633496ba0117f1807cc7ad2");
+		Scanner scanner = new Scanner(new File("./.credentials.txt"));
+		String username = scanner.nextLine();
+		String password = scanner.nextLine();
+		scanner.close();
+		oscClient = OSFactory.builderV3()
+				.endpoint("https://i4cloud1.informatik.uni-erlangen.de:5000/v3/")
+				.credentials(username, password, userDomainName)
+				.scopeToProject(projecIdentifier)
+				.authenticate();
+	}
+
 	@Override
 	public MWVirtualMachine startVM(MWVirtualMachineConfig conf) throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
-		return null;
+		NetFloatingIP ip = null;
+		List<? extends NetFloatingIP> ips = oscClient.networking().floatingip().list();
+		for (NetFloatingIP i : ips) {
+			if (i.getPortId() == null)
+				ip = i;
+		}
+		if (ip == null)
+			throw new MWCloudException("No floating IP available");
+
+		ServerCreate sc = Builders.server()
+				.name(conf.vmName)
+				.flavor(conf.flavorId)
+				.keypairName(conf.keyName)
+				.image(conf.imageId)
+				.networks(List.of(conf.networkId))
+				.addSecurityGroup(conf.securityGroup)
+				.userData(Base64.getEncoder().encodeToString(conf.userDataBytes))
+				.build();
+		Server server = oscClient.compute().servers().bootAndWaitActive(sc, 30000);
+
+		Port port = oscClient.networking().port().list(
+				PortListOptions.create().deviceId(server.getId())).get(0);
+		NetFloatingIP result = oscClient.networking().floatingip().associateToPort(
+				ip.getId(), port.getId());
+		return new MWVirtualMachine(server.getId(), server.getName(), result.getFloatingIpAddress(),
+				MWCloudType.OSC);
 	}
 
 	@Override
 	public void deleteVM(MWVirtualMachine vm_ref) throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
+		if (vm_ref.cloud != MWCloudType.OSC)
+			throw new MWCloudException("Expected a OSC VM");
+
+		oscClient.compute().servers().delete(vm_ref.vmId);
 		return;
 	}
 
 	@Override
 	public List<MWVirtualMachine> listVMs() throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
-		return null;
+		List<MWVirtualMachine> vms = new ArrayList<>();
+
+		List<? extends Server> servers = oscClient.compute().servers().list();
+		for (Server s : servers) {
+			String publicIp = "";
+			List<? extends Address> vmAddresses = s.getAddresses().getAddresses("internal");
+			if (vmAddresses == null)
+				continue;
+			for (Address address : vmAddresses) {
+				if (address.getType().equals("floating") && address.getVersion() == 4) {
+					publicIp = address.getAddr();
+					break;
+				}
+			}
+			vms.add(new MWVirtualMachine(s.getId(), s.getName(), publicIp, MWCloudType.OSC));
+		}
+
+		return vms;
 	}
 
 	@Override
@@ -35,11 +104,4 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		 */
 		return null;
 	}
-
-	@Override
-	public void setup(MWVirtualMachineConfig config) {
-		// TODO Auto-generated method stub
-
-	}
-
 }
