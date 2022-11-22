@@ -131,7 +131,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException {
 		WebTarget gnocciClient = ClientBuilder
 				.newClient()
-				.target("https://i4cloud1.informatik.uni-erlangen.de:8041")
+				.target(metricServiceUrl)
 				.path("v1");
 		String authToken = oscClient.getToken().getId();
 
