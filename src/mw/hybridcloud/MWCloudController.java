@@ -112,9 +112,22 @@ public class MWCloudController {
 	}
 
 	private void getCPUUsage(String[] args) throws MWCloudException {
-		/*
-		 * TODO: Implement method (optional for 5.0 ECTS)
-		 */
+		if (args.length < 3)
+			throw new IllegalArgumentException("Usage:get-cpu <vm> <seconds>");
+		String vmName = args[1];
+		double usage = 0;
+		int seconds = Integer.parseInt(args[2]);
+		MWVirtualMachine vm = knownVMs.get(vmName);
+		try {
+			switch (vm.cloud) {
+				case AWS -> usage = aws.getCPUUsage(vm, seconds);
+				case OSC -> usage = osc.getCPUUsage(vm, seconds);
+			}
+			if (usage < 0.01) usage = 0.00;
+			System.out.println(String.format("CPU usage: %s%%", usage));
+		} catch (NullPointerException e) {
+			System.out.println("Error: Unknown vm");
+		}
 	}
 
 	private void setPlatform(String[] args) {

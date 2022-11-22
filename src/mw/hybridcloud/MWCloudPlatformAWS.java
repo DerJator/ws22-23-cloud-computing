@@ -178,7 +178,7 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 			average += dp.average();
 		}
 		average /= res.datapoints().size();
-		return average;
+		return Math.round(average * 100.0) / 100.0;
 	}
 
 }
