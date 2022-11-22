@@ -62,8 +62,11 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				PortListOptions.create().deviceId(server.getId())).get(0);
 		NetFloatingIP result = oscClient.networking().floatingip().associateToPort(
 				ip.getId(), port.getId());
-		return new MWVirtualMachine(server.getId(), server.getName(), result.getFloatingIpAddress(),
+		MWVirtualMachine ret = new MWVirtualMachine(server.getId(), server.getName(), result.getFloatingIpAddress(),
 				MWCloudType.OSC);
+		ret.setLastState(MWVirtualMachineState.getStateOSC(server.getStatus().toString()));
+
+		return ret;
 	}
 
 	@Override
@@ -72,6 +75,8 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 			throw new MWCloudException("Expected a OSC VM");
 
 		oscClient.compute().servers().delete(vm_ref.vmId);
+		vm_ref.setLastState(MWVirtualMachineState
+				.getStateOSC(oscClient.compute().servers().get(vm_ref.vmId).getStatus().toString()));
 		return;
 	}
 
@@ -91,7 +96,9 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 					break;
 				}
 			}
-			vms.add(new MWVirtualMachine(s.getId(), s.getName(), publicIp, MWCloudType.OSC));
+			MWVirtualMachine vm = new MWVirtualMachine(s.getId(), s.getName(), publicIp, MWCloudType.OSC);
+			vm.setLastState(MWVirtualMachineState.getStateOSC(s.getStatus().toString()));
+			vms.add(vm);
 		}
 
 		return vms;

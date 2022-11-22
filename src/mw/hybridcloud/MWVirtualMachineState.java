@@ -4,7 +4,7 @@ import java.util.Map;
 
 /* An enum to specify the state of a VM instance for both AWS and OSC.
    Since the terminology is not the same, we need to map from the AWS/OSC terminology to this one.
- 
+
 */
 
 enum MWVirtualMachineState {
@@ -49,10 +49,10 @@ enum MWVirtualMachineState {
         for (MWVirtualMachineState state : values()){
             switch(state.value){
                 case "running":
-                    keyOSC = "active";
+                    keyOSC = "ACTIVE";
                     break;
                 case "terminated":
-                    keyOSC = "deleted";
+                    keyOSC = "DELETED";
                     break;
                 default:
                     keyOSC = state.value;
