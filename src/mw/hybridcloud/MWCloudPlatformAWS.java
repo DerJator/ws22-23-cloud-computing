@@ -1,10 +1,15 @@
 package mw.hybridcloud;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.ArrayList;
 
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.cloudwatch.CloudWatchClient;
+import software.amazon.awssdk.services.cloudwatch.model.*;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.waiters.Ec2Waiter;
 import software.amazon.awssdk.core.waiters.WaiterResponse;
@@ -28,6 +33,7 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 	private Ec2Client ec2;
 	private Ec2Waiter ec2Waiter;
+	private CloudWatchClient cw;
 	private Region region;
 
 	public MWCloudPlatformAWS() {
@@ -36,10 +42,12 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 		ec2 = Ec2Client.builder()
 				.region(region)
 				.build();
-		//Setup waiter
+		// Setup waiter
 		ec2Waiter = Ec2Waiter.builder()
 				.client(ec2)
 				.build();
+		// Setup CloudWatch
+		cw = CloudWatchClient.builder().region(region).build();
 	}
 
 
@@ -145,10 +153,32 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 
 	@Override
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException {
-		/*
-		 * TODO: Implement method
-		 */
-		return null;
+		Instant endTime = Clock.systemUTC().instant().truncatedTo(ChronoUnit.MILLIS);
+		Instant startTime = endTime.minusSeconds(seconds);
+		Dimension dimension = Dimension.builder().name("InstanceId").value(vm.vmId).build();
+		// Get metric request for CPUUtilization (only average data)
+		GetMetricStatisticsResponse res;
+		try {
+			GetMetricStatisticsRequest req = GetMetricStatisticsRequest.builder()
+					.statistics(Statistic.AVERAGE)
+					.metricName("CPUUtilization")
+					.dimensions(dimension)
+					.namespace("AWS/EC2")
+					.period(60)
+					.startTime(startTime)
+					.endTime(endTime)
+					.build();
+			res = cw.getMetricStatistics(req);
+		} catch (CloudWatchException e) {
+			throw new MWCloudException(e.awsErrorDetails().errorMessage(), e);
+		}
+
+		double average = 0.0;
+		for (Datapoint dp : res.datapoints()) {
+			average += dp.average();
+		}
+		average /= res.datapoints().size();
+		return average;
 	}
 
 }
