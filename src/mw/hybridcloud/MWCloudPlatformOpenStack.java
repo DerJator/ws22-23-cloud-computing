@@ -96,7 +96,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	@Override
 	public void deleteVM(MWVirtualMachine vm_ref) throws MWCloudException {
 		if (vm_ref.cloud != MWCloudType.OSC)
-			throw new MWCloudException("Expected a OSC VM");
+			throw new MWCloudException("Expected an OSC VM");
 
 		oscClient.compute().servers().delete(vm_ref.vmId);
 		vm_ref.setLastState(MWVirtualMachineState
@@ -165,6 +165,6 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 			average += Double.parseDouble(dp[2]);
 		}
 		average /= cpuMetric.length;
-		return average;
+		return average / (seconds * 1e9);
 	}
 }

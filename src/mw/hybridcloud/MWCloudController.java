@@ -18,18 +18,38 @@ public class MWCloudController {
 	private MWCloudPlatform osc = null;
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
 	private final MWRegistryClient registryClient;
+	private final String userDataParameter = "RIGHTCOMMANDHERE";
 
 	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
 		osc = new MWCloudPlatformOpenStack();
 		registryClient = new MWRegistryClient();
+
 		try {
-			aws.listVMs().toString();
+			//Update VMs from Cloud
 			updateMap(aws.listVMs());
 			updateMap(osc.listVMs());
+
+			//Start initial VM if no VM is running
+			int nKnownVMs = knownVMs.size();
+			if (nKnownVMs == 0) {
+				System.out.println("No VM is running at the moment. Start initial VM in OSC...");
+				platform = osc;
+				String[] vm_info = {"start", "initial_vm", userDataParameter};
+				startVM(vm_info);
+
+				try {Thread.sleep(1000);}
+				catch (Exception e) {e.printStackTrace();}
+				osc.listVMs().forEach((vm) -> System.out.println(vm.toString()));
+			} else if (nKnownVMs > 0) {
+				System.out.println("There are running VMs: ");
+				osc.listVMs().forEach((vm) -> System.out.println(vm.toString()));
+				aws.listVMs().forEach((vm) -> System.out.println(vm.toString()));
+			}
 		} catch (MWCloudException e) {
 			e.printStackTrace();
 		}
+
 	}
 
 	private void startVM(String[] args) throws MWCloudException {
@@ -112,9 +132,26 @@ public class MWCloudController {
 	}
 
 	private void getCPUUsage(String[] args) throws MWCloudException {
-		/*
-		 * TODO: Implement method (optional for 5.0 ECTS)
-		 */
+		if (args.length != 3) {
+			throw new IllegalArgumentException("Usage: get-cpu <vm-name> <time in sec>");
+		}
+		String vmName = args[1];
+		int time = Integer.parseInt(args[2]);
+		MWVirtualMachine vm = knownVMs.get(vmName);
+		if(vm == null) throw new MWCloudException("VM with this name does not exist.");
+
+		double cpuUsage = 0;
+		switch(vm.cloud) {
+			case OSC:
+				cpuUsage = osc.getCPUUsage(vm, time);
+				break;
+			case AWS:
+				cpuUsage = aws.getCPUUsage(vm, time);
+				break;
+			default:
+				throw new MWCloudException("VM has no assigned cloud.");
+		}
+		System.out.println(String.format("CPU Usage of machine %s is %f%%.", vm.vmName, cpuUsage*100));
 	}
 
 	private void setPlatform(String[] args) {

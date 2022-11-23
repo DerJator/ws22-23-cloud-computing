@@ -18,8 +18,15 @@ public class MWVirtualMachine {
 
 	@Override
 	public String toString() {
-		return String.format(" ID: %s\t| NAME: %s\t| IP: %s\t| STATE: %s | CLOUD: %s ",
-				                                     vmId, vmName, address, lastState.value, cloud.value);
+		String output = "";
+		if(this.cloud == MWCloudType.OSC) {
+			output = String.format(" ID: %s\t| NAME: %s\t| IP: %s\t| STATE: %s | CLOUD: %s ",
+					vmId, vmName, address, lastState.value, cloud.value);
+		} else if (this.cloud == MWCloudType.AWS) {
+			output = String.format(" ID: %s\t\t\t| NAME: %s\t| IP: %s\t| STATE: %s | CLOUD: %s ",
+					vmId, vmName, address, lastState.value, cloud.value);
+		}
+		return output;
 	}
 
 	public void setLastState(MWVirtualMachineState state){
