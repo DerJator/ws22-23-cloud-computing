@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.Iterator;
 
 import mw.client.MWRegistryClient;
 import mw.client.MWWebServiceException;
@@ -18,7 +20,13 @@ public class MWCloudController {
 	private MWCloudPlatform osc = null;
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
 	private final MWRegistryClient registryClient;
-	private final String userDataParameter = "RIGHTCOMMANDHERE";
+	private final String USER_DATA_OSC = "RIGHTCOMMANDHERE";
+	private final String USER_DATA_AWS = "RIGHTCOMMANDHERE";
+	private final int MAX_AWS_VMS = 2;
+	private final int CPU_UPPER_THRESHOLD = 90;
+	private final int CPU_LOWER_THRESHOLD = 10;
+	private final int MONITORING_INTERVAL = 30;
+	private final String INITIAL_VM_NAME = "initial_vm";
 
 	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
@@ -26,16 +34,14 @@ public class MWCloudController {
 		registryClient = new MWRegistryClient();
 
 		try {
-			//Update VMs from Cloud
-			updateMap(aws.listVMs());
-			updateMap(osc.listVMs());
-
+			Map<String, MWVirtualMachine> updatedMap = updateMap();
+			monitorVMs();
 			//Start initial VM if no VM is running
 			int nKnownVMs = knownVMs.size();
 			if (nKnownVMs == 0) {
 				System.out.println("No VM is running at the moment. Start initial VM in OSC...");
 				platform = osc;
-				String[] vm_info = {"start", "initial_vm", userDataParameter};
+				String[] vm_info = {"start", INITIAL_VM_NAME, USER_DATA_OSC};
 				startVM(vm_info);
 
 				try {Thread.sleep(1000);}
@@ -127,8 +133,22 @@ public class MWCloudController {
 		updatedVmList.forEach((vm) -> System.out.println(vm.toString()));
 	}
 
-	private void updateMap(List<MWVirtualMachine> updatedVmList) {
-		updatedVmList.forEach((vm) -> knownVMs.put(vm.vmName, vm));
+	private Map<String, MWVirtualMachine> updateMap() {
+		//Update VMs from Cloud
+		List<MWVirtualMachine> updatedVmList;
+		Map<String, MWVirtualMachine> updatedMap = new HashMap<String, MWVirtualMachine>();
+		try{
+			updatedVmList = osc.listVMs();
+			updatedVmList.forEach((vm) -> updatedMap.put(vm.vmName, vm));
+			updatedVmList = aws.listVMs();
+			updatedVmList.forEach((vm) -> updatedMap.put(vm.vmName, vm));
+		} catch (MWCloudException e) {
+			e.printStackTrace();
+		}
+		knownVMs.clear();
+		knownVMs.putAll(updatedMap);
+
+		return updatedMap;
 	}
 
 	private void getCPUUsage(String[] args) throws MWCloudException {
@@ -150,6 +170,63 @@ public class MWCloudController {
 			System.out.println("Error: Unknown vm");
 		}
 	}
+
+
+	private void monitorVMs() {
+		//VM-Liste checken, Anzahl VMs in OSC und AWS überprüfen
+		Map<String, MWVirtualMachine> updatedMap = updateMap();
+
+		int oscCounter = 0, awsCounter = 0; /* Counter zählen Vms in der jeweiligen Cloud
+			osc counter muss unter 2 bleiben -> automatisch wegen Lukas Implementierung
+			aws counter muss unter MAX_AWS_VMS(2) bleiben.*/
+		Map<String, Double> cpuMap = new HashMap<String, Double>();
+		double usage = 0.;
+		List<String> oscNames = new ArrayList<String>(),
+				awsNames = new ArrayList<String>();
+		MWVirtualMachine vm = null, initialInstance = null;
+		String vmName = "";
+
+		//Collect CPU usage for each listed VM, count the number of VMs and collect their names per cloud type
+		for (Map.Entry<String, MWVirtualMachine> set : knownVMs.entrySet()) {
+			vmName = set.getKey();
+			vm = set.getValue();
+
+			if(vmName.equals(INITIAL_VM_NAME)) initialInstance = vm;
+			try {
+				switch (vm.cloud) {
+					case OSC:
+						oscCounter++;
+						usage = osc.getCPUUsage(vm, MONITORING_INTERVAL);
+						oscNames.add(vmName);
+						break;
+					case AWS:
+						awsCounter++;
+						usage = aws.getCPUUsage(vm, MONITORING_INTERVAL);
+						awsNames.add(vmName);
+						break;
+				}
+				cpuMap.put(vmName, usage);
+			} catch (MWCloudException e) {
+				e.printStackTrace();
+			}
+		}
+
+		//start second OSC VM
+		if(oscCounter < 2 &&
+				awsCounter == 0 &&
+				cpuMap.get(INITIAL_VM_NAME) > CPU_UPPER_THRESHOLD) {
+			platform = osc;
+			String[] args = {"start", "second", USER_DATA_OSC};
+			try {
+				startVM(args);
+			/*Mglw. wäre es sinnvoll, noch eine Methode startVm(MWVMConfig vm) im Controller zu adden, in der
+			  das Adden in die Map und in die Registry aus startVm(String[] args) ausgelagert wird */
+			} catch(MWCloudException e){
+				e.printStackTrace();
+			}
+		}
+	}
+
 
 	private void setPlatform(String[] args) {
 		if (args.length < 2)
