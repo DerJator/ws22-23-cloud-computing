@@ -8,7 +8,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Scanner;
 
-import mw.client.MWWebServiceException;
 import org.openstack4j.api.Builders;
 import org.openstack4j.api.OSClient.OSClientV3;
 import org.openstack4j.api.types.Facing;
@@ -22,7 +21,6 @@ import org.openstack4j.model.network.NetFloatingIP;
 import org.openstack4j.model.network.Port;
 import org.openstack4j.model.network.options.PortListOptions;
 import org.openstack4j.openstack.OSFactory;
-import software.amazon.awssdk.services.cloudwatch.model.Datapoint;
 
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.WebTarget;
@@ -32,6 +30,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 
 	private final OSClientV3 oscClient;
 	private String metricServiceUrl;
+	private String userData = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=";
 
 	public MWCloudPlatformOpenStack() throws FileNotFoundException {
 		Identifier userDomainName = Identifier.byName("Default");
@@ -70,6 +69,8 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		}
 		if (ip == null)
 			throw new MWCloudException("No floating IP available");
+		userData += String.format("http://%s/tweetservice", ip.getFloatingIpAddress());
+		System.out.println(userData);
 
 		ServerCreate sc = Builders.server()
 				.name(conf.vmName)
@@ -78,7 +79,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				.image(conf.imageId)
 				.networks(List.of(conf.networkId))
 				.addSecurityGroup(conf.securityGroup)
-				.userData(Base64.getEncoder().encodeToString(conf.userDataBytes))
+				.userData(Base64.getEncoder().encodeToString(userData.getBytes()))
 				.build();
 		Server server = oscClient.compute().servers().bootAndWaitActive(sc, 30000);
 

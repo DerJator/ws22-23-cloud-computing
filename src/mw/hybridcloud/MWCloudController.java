@@ -60,7 +60,8 @@ public class MWCloudController {
 
 	private void startVM(String[] args) throws MWCloudException {
 		String vmName = "unnamed-vm";
-		String userData = "";
+		String userData = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=" +
+				"http://0.0.0.0/tweetservice";
 		if (args.length > 1)
 			vmName = args[1];
 		if (args.length > 2)

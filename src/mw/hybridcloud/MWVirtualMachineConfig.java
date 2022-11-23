@@ -22,7 +22,6 @@ public class MWVirtualMachineConfig {
 	public String securityGroup;
 	public String keyName;
 
-	public String userData;
 	public byte[] userDataBytes;
 	public String region;
 
@@ -30,7 +29,6 @@ public class MWVirtualMachineConfig {
 
 	public MWVirtualMachineConfig(String vmName, String userData, MWCloudType cloudType) {
 		this.vmName = vmName;
-		this.userData = userData;
 		this.userDataBytes = userData.getBytes();
 
 
