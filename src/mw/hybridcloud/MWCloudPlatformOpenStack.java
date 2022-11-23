@@ -70,7 +70,6 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		if (ip == null)
 			throw new MWCloudException("No floating IP available");
 		userData += String.format("http://%s/tweetservice", ip.getFloatingIpAddress());
-		System.out.println(userData);
 
 		ServerCreate sc = Builders.server()
 				.name(conf.vmName)
