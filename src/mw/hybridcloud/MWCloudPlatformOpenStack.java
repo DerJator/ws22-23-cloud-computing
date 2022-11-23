@@ -131,7 +131,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 	public Double getCPUUsage(MWVirtualMachine vm, int seconds) throws MWCloudException {
 		WebTarget gnocciClient = ClientBuilder
 				.newClient()
-				.target("https://i4cloud1.informatik.uni-erlangen.de:8041")
+				.target(metricServiceUrl)
 				.path("v1");
 		String authToken = oscClient.getToken().getId();
 
@@ -159,12 +159,13 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		String[][] cpuMetric = res.readEntity(String[][].class);
 		res.close();
 		if (res.getStatus() != 200) throw new MWCloudException("Cannot read CPU metric");
-
 		double average = 0.0;
 		for (String[] dp : cpuMetric) {
-			average += Double.parseDouble(dp[2]);
+			average += Double.parseDouble(dp[1]) / Double.parseDouble(dp[2]);
 		}
 		average /= cpuMetric.length;
-		return average / (seconds * 1e9);
+
+		return Math.round(average * 100.0) / 100.0;
+
 	}
 }

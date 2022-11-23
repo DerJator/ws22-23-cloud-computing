@@ -132,26 +132,23 @@ public class MWCloudController {
 	}
 
 	private void getCPUUsage(String[] args) throws MWCloudException {
-		if (args.length != 3) {
-			throw new IllegalArgumentException("Usage: get-cpu <vm-name> <time in sec>");
-		}
+		if (args.length < 3)
+			throw new IllegalArgumentException("Usage:get-cpu <vm> <seconds>");
 		String vmName = args[1];
-		int time = Integer.parseInt(args[2]);
+		double usage = 0;
+		int seconds = Integer.parseInt(args[2]);
 		MWVirtualMachine vm = knownVMs.get(vmName);
-		if(vm == null) throw new MWCloudException("VM with this name does not exist.");
 
-		double cpuUsage = 0;
-		switch(vm.cloud) {
-			case OSC:
-				cpuUsage = osc.getCPUUsage(vm, time);
-				break;
-			case AWS:
-				cpuUsage = aws.getCPUUsage(vm, time);
-				break;
-			default:
-				throw new MWCloudException("VM has no assigned cloud.");
+		try {
+			switch (vm.cloud) {
+				case AWS -> usage = aws.getCPUUsage(vm, seconds);
+				case OSC -> usage = osc.getCPUUsage(vm, seconds);
+			}
+			if (usage < 0.01) usage = 0.00;
+			System.out.println(String.format("CPU usage: %s%%", usage));
+		} catch (NullPointerException e) {
+			System.out.println("Error: Unknown vm");
 		}
-		System.out.println(String.format("CPU Usage of machine %s is %f%%.", vm.vmName, cpuUsage*100));
 	}
 
 	private void setPlatform(String[] args) {
