@@ -39,17 +39,24 @@ public class MWCloudController {
 
 			//Start initial VM if no VM is running
 			int nKnownVMs = knownVMs.size();
-			if (nKnownVMs == 0) {
+			int terminatedInstances = 0;
+			for(String vmName : knownVMs.keySet()) {
+				MWVirtualMachine vm = knownVMs.get(vmName);
+				if(vm.lastState == MWVirtualMachineState.TERMINATED ||
+						vm.lastState == MWVirtualMachineState.TERMINATING) {
+					terminatedInstances++;
+				}
+			}
+			if (nKnownVMs - terminatedInstances == 0) {
 				System.out.println("No VM is running at the moment. Start initial VM in OSC...");
 				startAndRegisterVM(INITIAL_VM_NAME, MWCloudType.OSC, USER_DATA);
-
 				try {Thread.sleep(1000);}
 				catch (Exception e) {e.printStackTrace();}
 				osc.listVMs().forEach((vm) -> System.out.println(vm.toString()));
-			} else if (nKnownVMs > 0) {
-				System.out.println("There are running VMs: ");
-				osc.listVMs().forEach((vm) -> System.out.println(vm.toString()));
-				aws.listVMs().forEach((vm) -> System.out.println(vm.toString()));
+			} else if (nKnownVMs - terminatedInstances > 0) {
+					System.out.println("There are running VMs: ");
+					osc.listVMs().forEach((vm) -> System.out.println(vm.toString()));
+					aws.listVMs().forEach((vm) -> System.out.println(vm.toString()));
 			}
 		} catch (MWCloudException e) {
 			e.printStackTrace();

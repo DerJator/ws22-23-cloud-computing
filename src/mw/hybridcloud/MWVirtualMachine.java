@@ -4,7 +4,7 @@ public class MWVirtualMachine {
 
 	public final String vmId;
 	public final String vmName;
-	public final String address;
+	public String address;
 	public MWVirtualMachineState lastState;
 	public MWCloudType cloud;
 

@@ -78,11 +78,13 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 		Instance instance = runResponse.instances().get(0);
 		String instanceId = instance.instanceId();
 		MWVirtualMachine newVM = new MWVirtualMachine(instanceId, config.vmName,
-				                                      "unknown", MWCloudType.AWS);
+				                                      "undefined", MWCloudType.AWS);
 		DescribeInstancesRequest describeRequest = DescribeInstancesRequest.builder()
 				.filters(Filter.builder().name("instance-id").values(instanceId).build())
 				.build();
 		WaiterResponse waitResponse = ec2Waiter.waitUntilInstanceRunning(describeRequest);
+		DescribeInstancesResponse describeResponse = ec2.describeInstances(describeRequest);
+		newVM.address = describeResponse.reservations().get(0).instances().get(0).publicIpAddress();
 		newVM.lastState = MWVirtualMachineState.RUNNING;
 
 		return newVM;
