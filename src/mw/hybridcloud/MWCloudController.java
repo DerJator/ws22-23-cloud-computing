@@ -17,16 +17,17 @@ public class MWCloudController {
 
 	private MWCloudPlatform platform = null;
 	private MWCloudPlatform aws = null;
-	private MWCloudPlatform osc = null;
+	public MWCloudPlatform osc = null;
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
 	private final MWRegistryClient registryClient;
-	private final String USER_DATA_OSC = "RIGHTCOMMANDHERE";
-	private final String USER_DATA_AWS = "RIGHTCOMMANDHERE";
+	private final String USER_DATA = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=" +
+			"http://0.0.0.0/tweetservice";
 	private final int MAX_AWS_VMS = 2;
 	private final int CPU_UPPER_THRESHOLD = 90;
 	private final int CPU_LOWER_THRESHOLD = 10;
 	private final int MONITORING_INTERVAL = 30;
-	private final String INITIAL_VM_NAME = "initial_vm";
+	private final String INITIAL_VM_NAME = "initial";
+	private static int monitoringCycle = 0;
 
 	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
@@ -35,14 +36,12 @@ public class MWCloudController {
 
 		try {
 			Map<String, MWVirtualMachine> updatedMap = updateMap();
-			monitorVMs();
+
 			//Start initial VM if no VM is running
 			int nKnownVMs = knownVMs.size();
 			if (nKnownVMs == 0) {
 				System.out.println("No VM is running at the moment. Start initial VM in OSC...");
-				platform = osc;
-				String[] vm_info = {"start", INITIAL_VM_NAME, USER_DATA_OSC};
-				startVM(vm_info);
+				startAndRegisterVM(INITIAL_VM_NAME, MWCloudType.OSC, USER_DATA);
 
 				try {Thread.sleep(1000);}
 				catch (Exception e) {e.printStackTrace();}
@@ -55,34 +54,100 @@ public class MWCloudController {
 		} catch (MWCloudException e) {
 			e.printStackTrace();
 		}
+		//MWCloudMonitor monitor = new MWCloudMonitor();
+		//monitor.run();
 
+		//Runnable monitor = () -> {
+			/*while(true) {
+				try{ Thread.sleep((long) 30e3); }
+				catch(InterruptedException e) {
+					e.printStackTrace();
+				}
+				monitorVMs();
+			}*/
+		//};
+		//Thread cloudMonitor = new Thread(monitor);
+		//cloudMonitor.start();
+		//monitorVMs();
 	}
 
 	private void startVM(String[] args) throws MWCloudException {
-		String vmName = "unnamed-vm";
-		String userData = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=" +
-				"http://0.0.0.0/tweetservice";
+		String vmName = "";
+		String userData = USER_DATA;
 		if (args.length > 1)
 			vmName = args[1];
 		if (args.length > 2)
 			userData = args[2];
 
-		MWVirtualMachine vm = null;
 		MWCloudType cloudType = null;
-
 		if (platform instanceof MWCloudPlatformAWS) {
 			cloudType = MWCloudType.AWS;
 		} else if (platform instanceof MWCloudPlatformOpenStack) {
 			cloudType = MWCloudType.OSC;
+		} else {
+			throw new MWCloudException("Cloud platform unknown. Can't start VM.");
+		}
+		startAndRegisterVM(vmName, cloudType, userData);
+	}
+
+	private void deleteVM(String[] args) throws MWCloudException {
+		String vmName = "";
+		if (args.length > 1)
+			vmName = args[1];
+		deleteAndDeregisterVM(vmName);
+	}
+
+	//Wrapper for easier delete inside of cloud controller
+	private void deleteAndDeregisterVM(String vmName) {
+		if(vmName.equals("")) {
+			System.out.println("No VM name for deletion given.");
+			return;
+		}
+		MWVirtualMachine vm = knownVMs.get(vmName);
+		if (vm == null) {
+			System.out.println(String.format("VM '%s' does not exist", vmName));
+			return;
+		}
+		try {
+			switch (vm.cloud) {
+				case AWS -> aws.deleteVM(vm);
+				case OSC -> osc.deleteVM(vm);
+			}
+		} catch(MWCloudException e) {
+				e.printStackTrace();
+		}
+		// Deregister vm
+		knownVMs.remove(vmName);
+		try {
+			registryClient.deleteValue("gruppe9", "twitter", vm.vmId);
+		} catch (MWWebServiceException e) {
+			e.printStackTrace();
+		}
+		System.out.println(String.format("Removed VM with name %s", vm.vmName));
+	}
+
+
+	private void startAndRegisterVM(String vmName, MWCloudType cloudType, String userData){
+		if(vmName.equals("")) {
+			System.out.println("No VM name for starting given.");
+			return;
+		}
+		switch(cloudType) {
+			case OSC -> platform = osc;
+			case AWS -> platform = aws;
 		}
 
+		MWVirtualMachine vm = null;
 		if (knownVMs.containsKey(vmName)) {
 			System.out.println(String.format("VM '%s' already exists. VM is not created!", vmName));
 			return;
-		} else {
-			// Start VM
+		} else { // Start VM
 			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, cloudType);
-			vm = platform.startVM(config);
+			try {
+				vm = platform.startVM(config);
+			} catch (MWCloudException e) {
+				e.printStackTrace();
+			}
 			knownVMs.put(vmName, vm);
 			// Register vm
 			try {
@@ -96,38 +161,10 @@ public class MWCloudController {
 			} catch (MWWebServiceException e) {
 				e.printStackTrace();
 			}
-			System.out.println(String.format("Created VM '%s'", vm.vmName));
+			System.out.println(String.format("Created VM '%s' in %s.", vm.vmName, cloudType.value));
 		}
 	}
 
-	private void deleteVM(String[] args) throws MWCloudException {
-		String vmName = "unnamed-vm";
-		if (args.length > 1)
-			vmName = args[1];
-
-		MWVirtualMachine vm = knownVMs.get(vmName);
-		if (vm == null) {
-			System.out.println(String.format("VM '%s' does not exist", vmName));
-			return;
-		}
-
-		switch (vm.cloud) {
-			case AWS:
-				aws.deleteVM(vm);
-				break;
-			case OSC:
-				osc.deleteVM(vm);
-				break;
-		}
-		// Deregister vm
-		try {
-			registryClient.deleteValue("gruppe9", "twitter", vm.vmId);
-		} catch (MWWebServiceException e) {
-			e.printStackTrace();
-		}
-
-		knownVMs.remove(vmName);
-	}
 
 	private void listVMs(String[] args) throws MWCloudException {
 		List<MWVirtualMachine> updatedVmList = platform.listVMs();
@@ -174,25 +211,23 @@ public class MWCloudController {
 
 
 	private void monitorVMs() {
-		//VM-Liste checken, Anzahl VMs in OSC und AWS überprüfen
+		monitoringCycle++;
+		System.out.println(String.format("Start monitoring cycle %d", monitoringCycle));
 		Map<String, MWVirtualMachine> updatedMap = updateMap();
 
-		int oscCounter = 0, awsCounter = 0; /* Counter zählen Vms in der jeweiligen Cloud
-			osc counter muss unter 2 bleiben -> automatisch wegen Lukas Implementierung
-			aws counter muss unter MAX_AWS_VMS(2) bleiben.*/
+		int oscCounter = 0, awsCounter = 0; // oscCounter !< 2, awsCounter !< MAX_AWS_VMs
 		Map<String, Double> cpuMap = new HashMap<String, Double>();
 		double usage = 0.;
 		List<String> oscNames = new ArrayList<String>(),
 				awsNames = new ArrayList<String>();
-		MWVirtualMachine vm = null, initialInstance = null;
+		MWVirtualMachine vm = null;
 		String vmName = "";
 
 		//Collect CPU usage for each listed VM, count the number of VMs and collect their names per cloud type
-		for (Map.Entry<String, MWVirtualMachine> set : knownVMs.entrySet()) {
+		for (Map.Entry<String, MWVirtualMachine> set : updatedMap.entrySet()) {
 			vmName = set.getKey();
 			vm = set.getValue();
 
-			if(vmName.equals(INITIAL_VM_NAME)) initialInstance = vm;
 			try {
 				switch (vm.cloud) {
 					case OSC:
@@ -201,9 +236,11 @@ public class MWCloudController {
 						oscNames.add(vmName);
 						break;
 					case AWS:
-						awsCounter++;
-						usage = aws.getCPUUsage(vm, MONITORING_INTERVAL);
-						awsNames.add(vmName);
+						if(!(vm.lastState == MWVirtualMachineState.TERMINATED || vm.lastState == MWVirtualMachineState.TERMINATING)) {
+							awsCounter++;
+							usage = aws.getCPUUsage(vm, MONITORING_INTERVAL);
+							awsNames.add(vmName);
+						}
 						break;
 				}
 				cpuMap.put(vmName, usage);
@@ -211,19 +248,90 @@ public class MWCloudController {
 				e.printStackTrace();
 			}
 		}
+		cpuMap.forEach((key, value) -> System.out.println(String.format("VM: %s: %f%%", key, value)));
 
-		//start second OSC VM
-		if(oscCounter < 2 &&
-				awsCounter == 0 &&
-				cpuMap.get(INITIAL_VM_NAME) > CPU_UPPER_THRESHOLD) {
-			platform = osc;
-			String[] args = {"start", "second", USER_DATA_OSC};
-			try {
-				startVM(args);
-			/*Mglw. wäre es sinnvoll, noch eine Methode startVm(MWVMConfig vm) im Controller zu adden, in der
-			  das Adden in die Map und in die Registry aus startVm(String[] args) ausgelagert wird */
-			} catch(MWCloudException e){
-				e.printStackTrace();
+		//Give values to reaction method
+		int[] cloudCounters = {oscCounter, awsCounter};
+		List[] vmNames = {oscNames, awsNames};
+
+		reactToUsage(cpuMap, cloudCounters, vmNames);
+	}
+
+
+	private void reactToUsage(Map<String, Double> cpuMap, int[] cloudCounters, List<String>[] vmNameLists) {
+		//Check distribution of CPU Usage and act accordingly
+		String vmName = "";
+		int oscCounter = cloudCounters[0], awsCounter = cloudCounters[1];
+		List<String> oscNames = vmNameLists[0], awsNames = vmNameLists[1];
+		double usage = 0.;
+
+		System.out.println(String.format("In React: OSC=%d, AWS=%d \nOSC: {%s}, AWS: {%s}", oscCounter, awsCounter,
+				oscNames.toString(), awsNames.toString()));
+
+		if (oscCounter == 0) {
+			System.out.println("Start initial OSC instance, since none is running.");
+			startAndRegisterVM(INITIAL_VM_NAME, MWCloudType.OSC, USER_DATA);
+		} else if (oscCounter < 2) {
+			//Before allowing to run AWS instances, use both instance slots on OSC
+			if (awsCounter > 0) {
+				System.out.println("Instance(s) on AWS detected, while OSC instances are not used to capacity. Delete AWS instance(s).");
+				awsNames.forEach((name) -> deleteAndDeregisterVM(name));
+				//start second OSC VM if initial instance is overloaded
+			} else if (awsCounter == 0 && cpuMap.get(INITIAL_VM_NAME) > CPU_UPPER_THRESHOLD) {
+				System.out.println("Start second OSC VM, because initial instance is overloaded.");
+				startAndRegisterVM("second", MWCloudType.OSC, USER_DATA);
+			}
+			//CASE: OSC is used to capacity
+		} else if (oscCounter >= 2) {
+			boolean bothOSCOverloaded = true, secondOSCUnderloaded = false,
+					firstAWSOverloaded = false, secondAWSUnderloaded = false,
+					firstAWSUnderloaded = false;
+			//Find out if OSC instances are overloaded
+			for(String name : oscNames) {
+				usage = cpuMap.get(name);
+				if (usage < CPU_UPPER_THRESHOLD)
+					bothOSCOverloaded = false;
+				if (!name.equals(INITIAL_VM_NAME) && usage < CPU_LOWER_THRESHOLD)
+					secondOSCUnderloaded = true;
+			}
+			//Find out if AWS instance(s) overloaded/underloaded
+			if (awsCounter >= 1) {
+				usage = cpuMap.get(awsNames.get(0));
+				if (usage > CPU_UPPER_THRESHOLD)
+					firstAWSOverloaded = true;
+				if (usage < CPU_LOWER_THRESHOLD)
+					firstAWSUnderloaded = true;
+			}
+			if (awsCounter > 1) {
+				double usage2 = cpuMap.get(awsNames.get(1));;
+				if (usage2 < CPU_LOWER_THRESHOLD)
+					secondAWSUnderloaded = true;
+			}
+
+			//Check if OSC instances are both overloaded and if necesssary, start new AWS instance
+			if (bothOSCOverloaded) oscOverload:{
+				platform = aws;
+				if (awsCounter == 0) {
+					vmName = "third";
+				} else if (awsCounter == 1 && firstAWSOverloaded) {
+					vmName = "fourth";
+				} else {
+					vmName = "";
+					break oscOverload;
+				}
+				System.out.println("Start new AWS instance, because current instances are overloaded.");
+				startAndRegisterVM(vmName, MWCloudType.AWS, USER_DATA);
+			}
+			else if (secondAWSUnderloaded) {
+				System.out.println("Delete AWS instance because it is underloaded.");
+				deleteAndDeregisterVM(awsNames.get(1));
+			} else if (firstAWSUnderloaded) {
+				System.out.println("Delete AWS instance because it is underloaded.");
+				deleteAndDeregisterVM(awsNames.get(0));
+			} else if (secondOSCUnderloaded) {
+				System.out.println("Delete second OSC instance because it is underloaded.");
+				int init_ix = oscNames.indexOf(INITIAL_VM_NAME);
+				deleteAndDeregisterVM(oscNames.get(1 - init_ix)); //get name of second instance
 			}
 		}
 	}
@@ -354,6 +462,9 @@ public class MWCloudController {
 					getCPUUsage(args);
 				else
 					System.out.println("Please set a platform first!");
+				break;
+			case "monitor":
+				monitorVMs();
 				break;
 			case "exit":
 			case "quit":
