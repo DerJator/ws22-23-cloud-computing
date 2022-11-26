@@ -180,7 +180,8 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 			average += dp.average();
 		}
 		average /= res.datapoints().size();
-		return Math.round(average * 100.0) / 100.0;
+		average = Math.round(average * 10000.0) / 10000.0;	// Round to 4 decimal places
+		return average * 100;	// Convert decimal value to percentage
 	}
 
 }
