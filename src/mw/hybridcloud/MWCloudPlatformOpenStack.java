@@ -2,11 +2,14 @@ package mw.hybridcloud;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Scanner;
+
+import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.WebTarget;
+import javax.ws.rs.core.Response;
 
 import org.openstack4j.api.Builders;
 import org.openstack4j.api.OSClient.OSClientV3;
@@ -22,15 +25,10 @@ import org.openstack4j.model.network.Port;
 import org.openstack4j.model.network.options.PortListOptions;
 import org.openstack4j.openstack.OSFactory;
 
-import javax.ws.rs.client.ClientBuilder;
-import javax.ws.rs.client.WebTarget;
-import javax.ws.rs.core.Response;
-
 public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 
 	private final OSClientV3 oscClient;
 	private String metricServiceUrl;
-	private String userData = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=";
 
 	public MWCloudPlatformOpenStack() throws FileNotFoundException {
 		Identifier userDomainName = Identifier.byName("Default");
@@ -59,6 +57,15 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		}
 	}
 
+	private MWCloudPlatformOpenStack(MWCloudPlatformOpenStack os) {
+		this.oscClient = OSFactory.clientFromToken(os.oscClient.getToken());
+		this.metricServiceUrl = os.metricServiceUrl;
+	}
+
+	public static MWCloudPlatformOpenStack cloneFromExisting(MWCloudPlatformOpenStack os) {
+		return new MWCloudPlatformOpenStack(os);
+	}
+
 	@Override
 	public MWVirtualMachine startVM(MWVirtualMachineConfig conf) throws MWCloudException {
 		NetFloatingIP ip = null;
@@ -69,7 +76,6 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 		}
 		if (ip == null)
 			throw new MWCloudException("No floating IP available");
-		userData += String.format("http://%s/tweetservice", ip.getFloatingIpAddress());
 
 		ServerCreate sc = Builders.server()
 				.name(conf.vmName)
@@ -78,7 +84,7 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				.image(conf.imageId)
 				.networks(List.of(conf.networkId))
 				.addSecurityGroup(conf.securityGroup)
-				.userData(Base64.getEncoder().encodeToString(userData.getBytes()))
+				.userData(Base64.getEncoder().encodeToString(conf.userDataBytes))
 				.build();
 		Server server = oscClient.compute().servers().bootAndWaitActive(sc, 30000);
 
@@ -143,7 +149,8 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				.get();
 		MWGnocchiInstanceResource resource = res.readEntity(MWGnocchiInstanceResource.class);
 		res.close();
-		if (res.getStatus() != 200) throw new MWCloudException("Cannot read GnocchiInstanceResource");
+		if (res.getStatus() != 200)
+			throw new MWCloudException("Cannot read GnocchiInstanceResource");
 		String metricId = resource.getMetrics().get("cpu");
 
 		res = gnocciClient
@@ -158,7 +165,8 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 				.get();
 		String[][] cpuMetric = res.readEntity(String[][].class);
 		res.close();
-		if (res.getStatus() != 200) throw new MWCloudException("Cannot read CPU metric");
+		if (res.getStatus() != 200)
+			throw new MWCloudException("Cannot read CPU metric");
 		double average = 0.0;
 		for (String[] dp : cpuMetric) {
 			average += Double.parseDouble(dp[1]) / Double.parseDouble(dp[2]);

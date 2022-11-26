@@ -18,8 +18,11 @@ all: $(CLASS_FILES)
 run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
 	java -classpath $(CLASSPATH) mw.hybridcloud.MWCloudController
 
-# run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
-#	java -classpath $(CLASSPATH) mw.client.MWRegistryClient
+run-tweet-provider: $(DIR_OUT)/mw/hybridcloud/MWTweetProvider.class
+	java -classpath $(CLASSPATH) mw.hybridcloud.MWTweetProvider tweets.dump
+
+run-registry-client: $(DIR_OUT)/mw/client/MWRegistryClient.class
+	java -classpath $(CLASSPATH) mw.client.MWRegistryClient
 
 #run-webservice-client: $(DIR_OUT)/mw/client/MWWebServiceClient.class
 #	java -classpath $(CLASSPATH) mw.client.MWWebServiceClient
