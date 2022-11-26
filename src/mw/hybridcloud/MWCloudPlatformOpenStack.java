@@ -169,11 +169,10 @@ public class MWCloudPlatformOpenStack implements MWCloudPlatform {
 			throw new MWCloudException("Cannot read CPU metric");
 		double average = 0.0;
 		for (String[] dp : cpuMetric) {
-			average += Double.parseDouble(dp[1]) / Double.parseDouble(dp[2]);
+			average += Double.parseDouble(dp[2]) / (Double.parseDouble(dp[1]) * 1000000000); // Convert sec to nano sec
 		}
 		average /= cpuMetric.length;
-
-		return Math.round(average * 100.0) / 100.0;
-
+		average = Math.round(average * 10000.0) / 10000.0;	// Round to 4 decimal places
+		return average * 100;	// Convert decimal value to percentage
 	}
 }
