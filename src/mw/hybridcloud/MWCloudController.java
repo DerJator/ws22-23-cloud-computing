@@ -15,8 +15,8 @@ import mw.client.MWWebServiceException;
 public class MWCloudController {
 
 	private MWCloudPlatform platform = null;
-	private MWCloudPlatform aws = null;
-	public MWCloudPlatform osc = null;
+	private MWCloudPlatform aws;
+	public MWCloudPlatform osc;
 	private final Map<String, MWVirtualMachine> knownVMs = new HashMap<>();
 	private final MWRegistryClient registryClient;
 	private final int TWEET_SERVICE_PORT = 12345;
@@ -50,8 +50,8 @@ public class MWCloudController {
 			}
 			if (nKnownVMs - terminatedInstances == 0) {
 				System.out.println("No VM is running at the moment. Start initial VM in OSC...");
-				startAndRegisterVM(INITIAL_VM_NAME, MWCloudType.OSC, USER_DATA);
 				try {
+					startAndRegisterVM(INITIAL_VM_NAME, MWCloudType.OSC, USER_DATA);
 					Thread.sleep(1000);
 				} catch (Exception e) {
 					e.printStackTrace();
@@ -84,7 +84,7 @@ public class MWCloudController {
 		// monitorVMs();
 	}
 
-	private void startVM(String[] args) throws MWCloudException {
+	private void startVM(String[] args) throws MWCloudException, InterruptedException {
 		String vmName = "";
 		String userData = USER_DATA;
 		if (args.length > 1)
@@ -92,7 +92,7 @@ public class MWCloudController {
 		if (args.length > 2)
 			userData = args[2];
 
-		MWCloudType cloudType = null;
+		MWCloudType cloudType;
 		if (platform instanceof MWCloudPlatformAWS) {
 			cloudType = MWCloudType.AWS;
 		} else if (platform instanceof MWCloudPlatformOpenStack) {
@@ -103,7 +103,7 @@ public class MWCloudController {
 		startAndRegisterVM(vmName, cloudType, userData);
 	}
 
-	private void deleteVM(String[] args) throws MWCloudException {
+	private void deleteVM(String[] args) {
 		String vmName = "";
 		if (args.length > 1)
 			vmName = args[1];
@@ -118,7 +118,7 @@ public class MWCloudController {
 		}
 		MWVirtualMachine vm = knownVMs.get(vmName);
 		if (vm == null) {
-			System.out.println(String.format("VM '%s' does not exist", vmName));
+			System.out.printf("VM '%s' does not exist%n", vmName);
 			return;
 		}
 		try {
@@ -136,10 +136,10 @@ public class MWCloudController {
 		} catch (MWWebServiceException e) {
 			e.printStackTrace();
 		}
-		System.out.println(String.format("Removed VM with name %s", vm.vmName));
+		System.out.printf("Removed VM with name %s%n", vm.vmName);
 	}
 
-	private void startAndRegisterVM(String vmName, MWCloudType cloudType, String userData) {
+	private void startAndRegisterVM(String vmName, MWCloudType cloudType, String userData) throws InterruptedException {
 		if (vmName.equals("")) {
 			System.out.println("No VM name for starting given.");
 			return;
@@ -151,8 +151,7 @@ public class MWCloudController {
 
 		MWVirtualMachine vm = null;
 		if (knownVMs.containsKey(vmName)) {
-			System.out.println(String.format("VM '%s' already exists. VM is not created!", vmName));
-			return;
+			System.out.printf("VM '%s' already exists. VM is not created!%n", vmName);
 		} else { // Start VM
 			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, cloudType);
 			try {
@@ -160,8 +159,10 @@ public class MWCloudController {
 			} catch (MWCloudException e) {
 				e.printStackTrace();
 			}
+			Thread.sleep(35000);	// Wait for 35 sek to ensure new vm is ready
 			knownVMs.put(vmName, vm);
 			// Register vm
+
 			try {
 				registryClient.createService("gruppe9", "twitter");
 			} catch (MWWebServiceException e) {
@@ -174,7 +175,7 @@ public class MWCloudController {
 			} catch (MWWebServiceException e) {
 				e.printStackTrace();
 			}
-			System.out.println(String.format("Created VM '%s' in %s.", vm.vmName, cloudType.value));
+			System.out.printf("Created VM '%s' in %s.%n", vm.vmName, cloudType.value);
 		}
 	}
 
@@ -216,15 +217,15 @@ public class MWCloudController {
 			}
 			if (usage < 0.01)
 				usage = 0.00;
-			System.out.println(String.format("CPU usage: %s%%", usage));
+			System.out.printf("CPU usage: %s%%%n", usage);
 		} catch (NullPointerException e) {
 			System.out.println("Error: Unknown vm");
 		}
 	}
 
-	private void monitorVMs() {
+	private void monitorVMs() throws InterruptedException {
 		monitoringCycle++;
-		System.out.println(String.format("Start monitoring cycle %d", monitoringCycle));
+		System.out.printf("Start monitoring cycle %d%n", monitoringCycle);
 		Map<String, MWVirtualMachine> updatedMap = updateMap();
 
 		int oscCounter = 0, awsCounter = 0; // oscCounter !< 2, awsCounter !< MAX_AWS_VMs
@@ -232,8 +233,8 @@ public class MWCloudController {
 		double usage = 0.;
 		List<String> oscNames = new ArrayList<String>(),
 				awsNames = new ArrayList<String>();
-		MWVirtualMachine vm = null;
-		String vmName = "";
+		MWVirtualMachine vm;
+		String vmName;
 
 		// Collect CPU usage for each listed VM, count the number of VMs and collect
 		// their names per cloud type
@@ -262,7 +263,7 @@ public class MWCloudController {
 				e.printStackTrace();
 			}
 		}
-		cpuMap.forEach((key, value) -> System.out.println(String.format("VM: %s: %f%%", key, value)));
+		cpuMap.forEach((key, value) -> System.out.printf("VM: %s: %f%%%n", key, value));
 
 		// Give values to reaction method
 		int[] cloudCounters = { oscCounter, awsCounter };
@@ -271,15 +272,15 @@ public class MWCloudController {
 		reactToUsage(cpuMap, cloudCounters, vmNames);
 	}
 
-	private void reactToUsage(Map<String, Double> cpuMap, int[] cloudCounters, List<String>[] vmNameLists) {
+	private void reactToUsage(Map<String, Double> cpuMap, int[] cloudCounters, List<String>[] vmNameLists) throws InterruptedException {
 		// Check distribution of CPU Usage and act accordingly
-		String vmName = "";
+		String vmName;
 		int oscCounter = cloudCounters[0], awsCounter = cloudCounters[1];
 		List<String> oscNames = vmNameLists[0], awsNames = vmNameLists[1];
-		double usage = 0.;
+		double usage;
 
-		System.out.println(String.format("In React: OSC=%d, AWS=%d \nOSC: {%s}, AWS: {%s}", oscCounter, awsCounter,
-				oscNames.toString(), awsNames.toString()));
+		System.out.printf("In React: OSC=%d, AWS=%d \nOSC: {%s}, AWS: {%s}%n", oscCounter, awsCounter,
+				oscNames.toString(), awsNames.toString());
 
 		if (oscCounter == 0) {
 			System.out.println("Start initial OSC instance, since none is running.");
@@ -296,7 +297,7 @@ public class MWCloudController {
 				startAndRegisterVM("second", MWCloudType.OSC, USER_DATA);
 			}
 			// CASE: OSC is used to capacity
-		} else if (oscCounter >= 2) {
+		} else {
 			boolean bothOSCOverloaded = true, secondOSCUnderloaded = false,
 					firstAWSOverloaded = false, secondAWSUnderloaded = false,
 					firstAWSUnderloaded = false;
@@ -318,7 +319,6 @@ public class MWCloudController {
 			}
 			if (awsCounter > 1) {
 				double usage2 = cpuMap.get(awsNames.get(1));
-				;
 				if (usage2 < CPU_LOWER_THRESHOLD)
 					secondAWSUnderloaded = true;
 			}
@@ -360,15 +360,9 @@ public class MWCloudController {
 		String reqPlatform = args[1].toLowerCase();
 
 		switch (reqPlatform) {
-			case "osc":
-			case "openstack":
-				platform = osc;
-				break;
-			case "aws":
-				platform = aws;
-				break;
-			default:
-				throw new IllegalArgumentException("Invalid cloud platform (must be AWS or OSC)");
+			case "osc", "openstack" -> platform = osc;
+			case "aws" -> platform = aws;
+			default -> throw new IllegalArgumentException("Invalid cloud platform (must be AWS or OSC)");
 		}
 
 		if (platform != null)
@@ -412,7 +406,7 @@ public class MWCloudController {
 				boolean loop = processCommand(args);
 				if (!loop)
 					break;
-			} catch (IllegalArgumentException iae) {
+			} catch (IllegalArgumentException | InterruptedException iae) {
 				System.err.println(iae.getMessage());
 			} catch (MWCloudException ce) {
 				System.err.println("Cloud-platform error: " + ce.getMessage());
@@ -428,7 +422,7 @@ public class MWCloudController {
 		}
 	}
 
-	private boolean processCommand(String[] args) throws MWCloudException {
+	private boolean processCommand(String[] args) throws MWCloudException, InterruptedException {
 		switch (args[0]) {
 			case "help":
 			case "h":
@@ -494,7 +488,7 @@ public class MWCloudController {
 					monitorVMs();
 					try {
 						Thread.sleep((long) 5e3);
-					} catch (InterruptedException e) {
+					} catch (InterruptedException ignored) {
 					}
 				}
 				break;
