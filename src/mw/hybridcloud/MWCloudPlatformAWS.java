@@ -174,14 +174,15 @@ public class MWCloudPlatformAWS implements MWCloudPlatform {
 		} catch (CloudWatchException e) {
 			throw new MWCloudException(e.awsErrorDetails().errorMessage(), e);
 		}
+		if (res.datapoints().size() == 0) return -1.00;
 
 		double average = 0.0;
 		for (Datapoint dp : res.datapoints()) {
 			average += dp.average();
 		}
 		average /= res.datapoints().size();
-		average = Math.round(average * 10000.0) / 10000.0;	// Round to 4 decimal places
-		return average * 100;	// Convert decimal value to percentage
+		average = Math.round(average * 100.0) / 100.0;	// Round to 2 decimal places
+		return average;
 	}
 
 }

@@ -215,9 +215,11 @@ public class MWCloudController {
 				case AWS -> usage = aws.getCPUUsage(vm, seconds);
 				case OSC -> usage = osc.getCPUUsage(vm, seconds);
 			}
-			if (usage < 0.01)
-				usage = 0.00;
-			System.out.printf("CPU usage: %s%%%n", usage);
+			if (usage >= 0.) {
+				System.out.printf("CPU usage: %.2f%%%n", usage);
+			} else {
+				System.out.println("Selected vm returned no CPU usage. Please try again later!");
+			}
 		} catch (NullPointerException e) {
 			System.out.println("Error: Unknown vm");
 		}
@@ -241,29 +243,29 @@ public class MWCloudController {
 		for (Map.Entry<String, MWVirtualMachine> set : updatedMap.entrySet()) {
 			vmName = set.getKey();
 			vm = set.getValue();
+			if (vm.lastState == MWVirtualMachineState.TERMINATED || vm.lastState == MWVirtualMachineState.TERMINATING) {
+				continue;	// Ignore terminated or terminating vms
+			}
 
 			try {
 				switch (vm.cloud) {
-					case OSC:
+					case OSC -> {
 						oscCounter++;
 						usage = osc.getCPUUsage(vm, MONITORING_INTERVAL);
 						oscNames.add(vmName);
-						break;
-					case AWS:
-						if (!(vm.lastState == MWVirtualMachineState.TERMINATED
-								|| vm.lastState == MWVirtualMachineState.TERMINATING)) {
-							awsCounter++;
-							usage = aws.getCPUUsage(vm, MONITORING_INTERVAL);
-							awsNames.add(vmName);
-						}
-						break;
+					}
+					case AWS -> {
+						awsCounter++;
+						usage = aws.getCPUUsage(vm, 60);    // TODO: use MONITORING_INTERVAL variable
+						awsNames.add(vmName);
+					}
 				}
 				cpuMap.put(vmName, usage);
 			} catch (MWCloudException e) {
 				e.printStackTrace();
 			}
 		}
-		cpuMap.forEach((key, value) -> System.out.printf("VM: %s: %f%%%n", key, value));
+		cpuMap.forEach((key, value) -> System.out.printf("VM: %s: %.2f%%%n", key, value));
 
 		// Give values to reaction method
 		int[] cloudCounters = { oscCounter, awsCounter };
@@ -314,7 +316,7 @@ public class MWCloudController {
 				usage = cpuMap.get(awsNames.get(0));
 				if (usage > CPU_UPPER_THRESHOLD)
 					firstAWSOverloaded = true;
-				if (usage < CPU_LOWER_THRESHOLD)
+				if (usage != -1.00 && usage < CPU_LOWER_THRESHOLD)
 					firstAWSUnderloaded = true;
 			}
 			if (awsCounter > 1) {
