@@ -21,14 +21,15 @@ public class MWCloudController {
 	private final MWRegistryClient registryClient;
 	private final int TWEET_SERVICE_PORT = 12345;
 	private final String TWEET_SERVICE_PATH = "/tweetservice";
-	private final String USER_DATA = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;parameters=http://0.0.0.0:"
-			+ TWEET_SERVICE_PORT + TWEET_SERVICE_PATH;
+	private final String USER_DATA = "group=gruppe9;jar=MWTweetService.jar;class=mw.hybridcloud.MWTweetService;" +
+			"parameters=http://0.0.0.0:" + TWEET_SERVICE_PORT + TWEET_SERVICE_PATH;
 	private final int MAX_AWS_VMS = 2;
 	private final int CPU_UPPER_THRESHOLD = 90;
 	private final int CPU_LOWER_THRESHOLD = 10;
-	private final int MONITORING_INTERVAL = 30;
+	private final int MONITORING_INTERVAL = 60;
 	private final String INITIAL_VM_NAME = "initial";
 	private static int monitoringCycle = 0;
+	private final int[] lives = {10, 10, 10};	// lives for osc2, aws1 and aws2 before they get removed for underloaded
 
 	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
@@ -256,7 +257,7 @@ public class MWCloudController {
 					}
 					case AWS -> {
 						awsCounter++;
-						usage = aws.getCPUUsage(vm, 60);    // TODO: use MONITORING_INTERVAL variable
+						usage = aws.getCPUUsage(vm, MONITORING_INTERVAL);
 						awsNames.add(vmName);
 					}
 				}
@@ -292,7 +293,7 @@ public class MWCloudController {
 			if (awsCounter > 0) {
 				System.out.println(
 						"Instance(s) on AWS detected, while OSC instances are not used to capacity. Delete AWS instance(s).");
-				awsNames.forEach((name) -> deleteAndDeregisterVM(name));
+				awsNames.forEach(this::deleteAndDeregisterVM);
 				// start second OSC VM if initial instance is overloaded
 			} else if (awsCounter == 0 && cpuMap.get(INITIAL_VM_NAME) > CPU_UPPER_THRESHOLD) {
 				System.out.println("Start second OSC VM, because initial instance is overloaded.");
