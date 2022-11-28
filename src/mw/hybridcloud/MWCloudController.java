@@ -323,8 +323,7 @@ public class MWCloudController {
 					secondAWSUnderloaded = true;
 			}
 
-			// Check if OSC instances are both overloaded and if necesssary, start new AWS
-			// instance
+			// Check if OSC instances are both overloaded and if necessary, start new AWS instance
 			if (bothOSCOverloaded)
 				oscOverload: {
 					platform = aws;
