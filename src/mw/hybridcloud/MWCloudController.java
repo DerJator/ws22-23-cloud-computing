@@ -294,7 +294,7 @@ public class MWCloudController {
 		List<String> oscNames = vmNameLists[0], awsNames = vmNameLists[1];
 		double usage;
 
-		System.out.printf("In React: OSC=%d, AWS=%d \nOSC: {%s}, AWS: {%s}%n", oscCounter, awsCounter,
+		System.out.printf("VMs counted: OSC=%d, AWS=%d \nOSC: %s, AWS: %s%n", oscCounter, awsCounter,
 				oscNames.toString(), awsNames.toString());
 
 		if (oscCounter == 0) {
@@ -359,7 +359,7 @@ public class MWCloudController {
 			} else if (firstAWSUnderloaded) {
 				System.out.println("Delete AWS instance because it is underloaded.");
 				deleteAndDeregisterVM(awsNames.get(0));
-			} else if (secondOSCUnderloaded) {
+			} else if (secondOSCUnderloaded && awsCounter == 0) {
 				System.out.println("Delete second OSC instance because it is underloaded.");
 				int init_ix = oscNames.indexOf(INITIAL_VM_NAME);
 				deleteAndDeregisterVM(oscNames.get(1 - init_ix)); // get name of second instance
@@ -524,3 +524,4 @@ public class MWCloudController {
 	}
 
 }
+
