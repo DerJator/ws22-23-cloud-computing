@@ -32,4 +32,10 @@ public class MWVirtualMachine {
 	public void setLastState(MWVirtualMachineState state){
 		lastState = state;
 	}
+
+	public boolean isTerminated() {
+		if(lastState == MWVirtualMachineState.TERMINATED || lastState == MWVirtualMachineState.TERMINATING)
+			return true;
+		return false;
+	}
 }

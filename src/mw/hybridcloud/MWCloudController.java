@@ -150,8 +150,17 @@ public class MWCloudController {
 			case AWS -> platform = aws;
 		}
 
-		MWVirtualMachine vm = null;
-		if (knownVMs.containsKey(vmName)) {
+		MWVirtualMachine vm = knownVMs.get(vmName);
+		boolean vmIsKnown = knownVMs.containsKey(vmName),
+				vmIsTerminated = false;
+		if(vm != null){
+			vmIsTerminated = vm.isTerminated();
+		}
+
+		if(vmIsKnown && vmIsTerminated){
+			knownVMs.remove(vmName);
+		}
+		if (vmIsKnown && !vmIsTerminated) {
 			System.out.printf("VM '%s' already exists. VM is not created!%n", vmName);
 		} else { // Start VM
 			MWVirtualMachineConfig config = new MWVirtualMachineConfig(vmName, userData, cloudType);
@@ -193,7 +202,10 @@ public class MWCloudController {
 			updatedVmList = osc.listVMs();
 			updatedVmList.forEach((vm) -> updatedMap.put(vm.vmName, vm));
 			updatedVmList = aws.listVMs();
-			updatedVmList.forEach((vm) -> updatedMap.put(vm.vmName, vm));
+			updatedVmList.forEach((vm) -> {
+				if(!vm.isTerminated())
+					updatedMap.put(vm.vmName, vm);
+			});
 		} catch (MWCloudException e) {
 			e.printStackTrace();
 		}
@@ -244,7 +256,7 @@ public class MWCloudController {
 		for (Map.Entry<String, MWVirtualMachine> set : updatedMap.entrySet()) {
 			vmName = set.getKey();
 			vm = set.getValue();
-			if (vm.lastState == MWVirtualMachineState.TERMINATED || vm.lastState == MWVirtualMachineState.TERMINATING) {
+			if (vm.isTerminated()) {
 				continue;	// Ignore terminated or terminating vms
 			}
 
