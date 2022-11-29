@@ -501,7 +501,7 @@ public class MWCloudController {
 					}
 					monitorVMs();
 					try {
-						Thread.sleep((long) 5e3);
+						Thread.sleep((long) 60e3);
 					} catch (InterruptedException ignored) {
 					}
 				}
