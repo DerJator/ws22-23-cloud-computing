@@ -29,7 +29,7 @@ public class MWCloudController {
 	private final int MONITORING_INTERVAL = 60;
 	private final String INITIAL_VM_NAME = "initial";
 	private static int monitoringCycle = 0;
-	private final int[] lives = {10, 10, 10};	// lives for osc2, aws1 and aws2 before they get removed for underloaded
+	private final int[] lives = {5, 5};	// lives for aws1 and aws2 before they get removed for being underloaded
 
 	public MWCloudController() throws FileNotFoundException {
 		aws = new MWCloudPlatformAWS();
@@ -169,7 +169,7 @@ public class MWCloudController {
 			} catch (MWCloudException e) {
 				e.printStackTrace();
 			}
-			Thread.sleep(35000);	// Wait for 35 sek to ensure new vm is ready
+			// Thread.sleep(35000);	// Wait for 35 sek to ensure new vm is ready
 			knownVMs.put(vmName, vm);
 			// Register vm
 
@@ -329,12 +329,14 @@ public class MWCloudController {
 				usage = cpuMap.get(awsNames.get(0));
 				if (usage > CPU_UPPER_THRESHOLD)
 					firstAWSOverloaded = true;
-				if (usage != -1.00 && usage < CPU_LOWER_THRESHOLD)
+				if (usage == -1.00) lives[0] -= 1;
+				if ((usage != -1.00 && usage < CPU_LOWER_THRESHOLD) || (lives[0] <= 0 && usage < CPU_LOWER_THRESHOLD))
 					firstAWSUnderloaded = true;
 			}
 			if (awsCounter > 1) {
 				double usage2 = cpuMap.get(awsNames.get(1));
-				if (usage2 < CPU_LOWER_THRESHOLD)
+				if (usage2 == -1.00) lives[1] -= 1;
+				if ((usage2 != -1.00 && usage2 < CPU_LOWER_THRESHOLD) || (lives[1] <= 0 && usage2 < CPU_LOWER_THRESHOLD))
 					secondAWSUnderloaded = true;
 			}
 
