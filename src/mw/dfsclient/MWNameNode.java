@@ -1,17 +1,21 @@
 package mw.dfsclient;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
+import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.inject.Singleton;
+import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
+import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
+import javax.ws.rs.QueryParam;
 import javax.ws.rs.client.Entity;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.UriBuilder;
 
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
@@ -21,39 +25,131 @@ import org.glassfish.jersey.server.ResourceConfig;
 @Path("namenode")
 public class MWNameNode {
     private static final int PORT = 60998;
+    private static final int LEASE_DURATION = 60;
 
-    private final Map<String, MWFileMetaData> files;
+    private final Map<String, MetaDataLockStatusWrapper> files;
 
     public MWNameNode() {
-        this.files = new HashMap<>();
+        this.files = new ConcurrentHashMap<>();
     }
 
     @GET
     public Response listFiles() {
-        return Response.ok(files.values()).build();
+        if (files.isEmpty())
+            return Response.status(Status.NOT_FOUND).build();
+
+        String[] f = new String[files.size()];
+        int i = 0;
+        for (MetaDataLockStatusWrapper metaWrapper : files.values()) {
+            f[i] = String.format("name: %s\t%s", metaWrapper.getMetaData().getName(),
+                    metaWrapper.getMetaData().getSize());
+            ++i;
+        }
+
+        return Response.ok(f).build();
     }
 
     @GET
     @Path("{fileName}")
     public Response stat(@PathParam("fileName") String fileName) {
-        return Response.ok(String.format("stats for file %s", fileName)).build();
+        MetaDataLockStatusWrapper w = files.get(fileName);
+        if (w == null)
+            return Response.status(Status.NOT_FOUND).build();
+        else
+            return Response.ok(w.getMetaData()).build();
+    }
+
+    @POST
+    @Path("{fileName}/lock")
+    public synchronized Response lockFile(@PathParam("fileName") String fileName,
+            @QueryParam("lease-id") @DefaultValue("") String leaseId) {
+
+        MetaDataLockStatusWrapper newFileWrapper = new MetaDataLockStatusWrapper();
+        MetaDataLockStatusWrapper oldEntry = files.putIfAbsent(fileName, newFileWrapper);
+        if (oldEntry == null) {
+            // create new file and lock it
+            newFileWrapper.setMetaData(new MWFileMetaData(fileName));
+            newFileWrapper.setLockStatus(new LockStatus());
+
+            return Response.ok(Entity.text(newFileWrapper.getLockStatus().getLeaseId())).build();
+        } else {
+            // file already exists. try to lock it or refresh lease
+            // TODO
+            if (leaseId.equals(oldEntry.getLockStatus().getLeaseId())) {
+                return Response.ok().build();
+            }
+            return Response.status(Status.ACCEPTED).build();
+        }
+
     }
 
     @GET
-    @Path("")
-    public Response createFile() {
-        return null;
-    }
-
-    @GET
-    @Path("")
-    public Response deleteFile() {
-        return null;
+    @Path("{fileName}/unlock")
+    public Response unlockFile(@PathParam("fileName") String fileName) {
+        return Response.status(Status.NOT_IMPLEMENTED).build();
     }
 
     public static void main(String[] args) {
         URI uri = UriBuilder.fromUri("http://[::]/").port(PORT).build();
         ResourceConfig config = new ResourceConfig(MWNameNode.class);
         GrizzlyHttpServerFactory.createHttpServer(uri, config);
+    }
+
+    private class MetaDataLockStatusWrapper {
+        private MWFileMetaData metaData;
+        private LockStatus lockStatus;
+
+        public MetaDataLockStatusWrapper() {
+        }
+
+        public MWFileMetaData getMetaData() {
+            return metaData;
+        }
+
+        public void setMetaData(MWFileMetaData metaData) {
+            this.metaData = metaData;
+        }
+
+        public LockStatus getLockStatus() {
+            return lockStatus;
+        }
+
+        public void setLockStatus(LockStatus lockStatus) {
+            this.lockStatus = lockStatus;
+        }
+    }
+
+    private class LockStatus {
+        private String leaseId;
+        private Instant validUntil;
+
+        private static final String alphanum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        private static SecureRandom secRandom = new SecureRandom();
+
+        public LockStatus() {
+            this.validUntil = Instant.now().plusSeconds(LEASE_DURATION);
+            generateLeaseId();
+        }
+
+        public String getLeaseId() {
+            return leaseId;
+        }
+
+        public Instant getValidUntil() {
+            return validUntil;
+        }
+
+        public void invalidate() {
+            this.validUntil = Instant.ofEpochSecond(0);
+        }
+
+        private void generateLeaseId() {
+            int length = 25;
+            StringBuilder sb = new StringBuilder(length);
+            for (int i = 0; i < length; ++i)
+                sb.append(alphanum.charAt(secRandom.nextInt(alphanum.length())));
+
+            this.leaseId = sb.toString();
+        }
     }
 }
