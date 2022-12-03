@@ -74,19 +74,47 @@ public class MWNameNode {
             return Response.ok(Entity.text(newFileWrapper.getLockStatus().getLeaseId())).build();
         } else {
             // file already exists. try to lock it or refresh lease
-            // TODO
-            if (leaseId.equals(oldEntry.getLockStatus().getLeaseId())) {
-                return Response.ok().build();
-            }
-            return Response.status(Status.ACCEPTED).build();
-        }
+            boolean locked = oldEntry.getLockStatus().isValid();
 
+            if (locked) {
+                if (leaseId.equals(oldEntry.getLockStatus().getLeaseId())) {
+                    // refresh lock
+                    oldEntry.getLockStatus().refreshLease();
+                    return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
+                } else {
+                    // file is locked by other client
+                    return Response.status(Status.CONFLICT).build();
+                }
+            } else {
+                // lock file
+                oldEntry.setLockStatus(new LockStatus());
+                return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
+            }
+        }
     }
 
+    // TODO REMOVE
+    // just here for testing purposes
     @GET
+    @Path("{fileName}/lock-status")
+    public synchronized Response lockStatus(@PathParam("fileName") String fileName) {
+        return Response.ok(Entity.text(String.valueOf(files.get(fileName).getLockStatus().isValid()))).build();
+    }
+
+    @POST
     @Path("{fileName}/unlock")
-    public Response unlockFile(@PathParam("fileName") String fileName) {
-        return Response.status(Status.NOT_IMPLEMENTED).build();
+    public synchronized Response unlockFile(@PathParam("fileName") String fileName,
+            @QueryParam("lease-id") @DefaultValue("") String leaseId) {
+        MetaDataLockStatusWrapper w = files.get(fileName);
+        if (w == null || !w.getLockStatus().isValid())
+            return Response.status(Status.NOT_FOUND).build();
+
+        if (leaseId.equals(w.getLockStatus().getLeaseId())) {
+            w.getLockStatus().invalidate();
+            return Response.ok().build();
+        } else {
+            return Response.status(Status.FORBIDDEN).build();
+        }
     }
 
     public static void main(String[] args) {
@@ -127,8 +155,8 @@ public class MWNameNode {
         private static SecureRandom secRandom = new SecureRandom();
 
         public LockStatus() {
-            this.validUntil = Instant.now().plusSeconds(LEASE_DURATION);
             generateLeaseId();
+            refreshLease();
         }
 
         public String getLeaseId() {
@@ -137,6 +165,14 @@ public class MWNameNode {
 
         public Instant getValidUntil() {
             return validUntil;
+        }
+
+        public boolean isValid() {
+            return this.validUntil.compareTo(Instant.now()) > 0;
+        }
+
+        public void refreshLease() {
+            this.validUntil = Instant.now().plusSeconds(LEASE_DURATION);
         }
 
         public void invalidate() {
