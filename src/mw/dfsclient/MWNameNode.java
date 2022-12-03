@@ -3,10 +3,14 @@ package mw.dfsclient;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import javax.inject.Singleton;
+import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
 import javax.ws.rs.POST;
@@ -27,16 +31,27 @@ public class MWNameNode {
     private static final int PORT = 60998;
     private static final int LEASE_DURATION = 60;
 
+    private final ReadWriteLock rwLock;
+    private final Lock rLock;
+    private final Lock wLock;
+
     private final Map<String, MetaDataLockStatusWrapper> files;
 
     public MWNameNode() {
-        this.files = new ConcurrentHashMap<>();
+        this.files = new HashMap<>();
+        rwLock = new ReentrantReadWriteLock();
+        rLock = rwLock.readLock();
+        wLock = rwLock.writeLock();
     }
 
     @GET
     public Response listFiles() {
-        if (files.isEmpty())
+        rLock.lock();
+
+        if (files.isEmpty()) {
+            rLock.unlock();
             return Response.status(Status.NOT_FOUND).build();
+        }
 
         String[] f = new String[files.size()];
         int i = 0;
@@ -46,23 +61,29 @@ public class MWNameNode {
             ++i;
         }
 
+        rLock.unlock();
         return Response.ok(f).build();
     }
 
     @GET
     @Path("{fileName}")
     public Response stat(@PathParam("fileName") String fileName) {
+        rLock.lock();
         MetaDataLockStatusWrapper w = files.get(fileName);
-        if (w == null)
+        if (w == null) {
+            rLock.unlock();
             return Response.status(Status.NOT_FOUND).build();
-        else
+        } else {
+            rLock.unlock();
             return Response.ok(w.getMetaData()).build();
+        }
     }
 
     @POST
     @Path("{fileName}/lock")
     public synchronized Response lockFile(@PathParam("fileName") String fileName,
             @QueryParam("lease-id") @DefaultValue("") String leaseId) {
+        wLock.lock();
 
         MetaDataLockStatusWrapper newFileWrapper = new MetaDataLockStatusWrapper();
         MetaDataLockStatusWrapper oldEntry = files.putIfAbsent(fileName, newFileWrapper);
@@ -71,6 +92,7 @@ public class MWNameNode {
             newFileWrapper.setMetaData(new MWFileMetaData(fileName));
             newFileWrapper.setLockStatus(new LockStatus());
 
+            wLock.unlock();
             return Response.ok(Entity.text(newFileWrapper.getLockStatus().getLeaseId())).build();
         } else {
             // file already exists. try to lock it or refresh lease
@@ -80,14 +102,19 @@ public class MWNameNode {
                 if (leaseId.equals(oldEntry.getLockStatus().getLeaseId())) {
                     // refresh lock
                     oldEntry.getLockStatus().refreshLease();
+
+                    wLock.unlock();
                     return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
                 } else {
                     // file is locked by other client
+                    wLock.unlock();
                     return Response.status(Status.CONFLICT).build();
                 }
             } else {
                 // lock file
                 oldEntry.setLockStatus(new LockStatus());
+
+                wLock.unlock();
                 return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
             }
         }
@@ -115,6 +142,27 @@ public class MWNameNode {
         } else {
             return Response.status(Status.FORBIDDEN).build();
         }
+    }
+
+    @DELETE
+    @Path("{fileName}")
+    public synchronized Response deleteFile(@PathParam("fileName") String fileName) {
+        wLock.lock();
+
+        MetaDataLockStatusWrapper w = files.get(fileName);
+        if (w == null) {
+            wLock.unlock();
+            return Response.status(Status.NOT_FOUND).build();
+        }
+
+        if (w.getLockStatus().isValid()) {
+            wLock.unlock();
+            return Response.status(Status.CONFLICT).build();
+        }
+
+        files.remove(fileName);
+        wLock.unlock();
+        return Response.ok().build();
     }
 
     public static void main(String[] args) {
@@ -152,7 +200,7 @@ public class MWNameNode {
         private Instant validUntil;
 
         private static final String alphanum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-        private static SecureRandom secRandom = new SecureRandom();
+        private static final SecureRandom secRandom = new SecureRandom();
 
         public LockStatus() {
             generateLeaseId();
@@ -180,7 +228,7 @@ public class MWNameNode {
         }
 
         private void generateLeaseId() {
-            int length = 25;
+            int length = 32;
             StringBuilder sb = new StringBuilder(length);
             for (int i = 0; i < length; ++i)
                 sb.append(alphanum.charAt(secRandom.nextInt(alphanum.length())));
