@@ -1,30 +1,59 @@
 package mw.dfsclient;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.*;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedList;
+import java.util.List;
 
 import javax.ws.rs.client.Client;
 import javax.ws.rs.client.ClientBuilder;
+import javax.ws.rs.client.Entity;
 import javax.ws.rs.client.WebTarget;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriBuilder;
 
 public class MWDFSClient {
 	// JAX-RS HTTP Client to reach namenode specified at command line
+	private final int BLOCK_SIZE = (int) Math.pow(2, 20);
 	private final WebTarget namenode;
+	private WebTarget datanode;
+	public static final int DATAPORT = 12345;
 
 	public MWDFSClient(String namenode_str) {
 		Client client = ClientBuilder.newClient();
 		namenode = client.target("http://" + namenode_str + "/namenode");
+		datanode = null;
 	}
 
+
+	public void setDatanode(String datanodeAddress, int port){
+		URI uri = UriBuilder.fromUri(datanodeAddress).port(port).build();
+		datanode = ClientBuilder.newClient().target(uri).path("datablock");
+	}
+
+	public void unsetDatanode() {
+		datanode = null;
+	}
 
 	// ##############################
 	// # LOW-LEVEL PROTOCOL HELPERS #
 	// ##############################
 
-	private void uploadBlock(/* Put arguments here */) throws MWWebServiceException {
-		// FIXME: Implement
+	private void uploadBlock(byte[] block, int blockId) throws MWWebServiceException {
+		try {
+			Response r = datanode.path(String.valueOf(blockId)).request()
+					.post(Entity.entity(block, MediaType.APPLICATION_OCTET_STREAM));
+			switch(r.getStatus()) {
+				default -> System.out.println("Status/checking is not yet implemented.");
+			}
+		} catch(Exception e) {
+			e.printStackTrace();
+		}
 	}
 
 	private byte[] downloadBlock(/* Put arguments here */) throws MWWebServiceException {
@@ -42,7 +71,51 @@ public class MWDFSClient {
 	}
 
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
-		// FIXME: Implement
+		// Load file from path
+		String filename = Paths.get(path).getFileName().toString();
+		FileInputStream fis = null;
+		try {
+			fis = new FileInputStream(path);
+		} catch (FileNotFoundException e) {
+			e.printStackTrace();
+		}
+		assert fis != null;
+		DataInputStream dis = new DataInputStream(new BufferedInputStream(fis));
+		byte[] byteFile = new byte[0];
+		try {
+			byteFile = dis.readAllBytes();
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+		// Determine number of blocks and rest, initialize loop variables
+		int nBlocks = byteFile.length / BLOCK_SIZE,
+				restBlockSize = byteFile.length % BLOCK_SIZE,
+				startIndex = 0;
+		byte[] arraySlice = null;
+		Response response = null;
+		MWBlockAddressWrapper addressWrapper = null;
+
+		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
+		for(int i = 0; i <= nBlocks; i++) {
+			startIndex = i * BLOCK_SIZE;
+			if(i == nBlocks) {
+				if(restBlockSize > 0) {
+					arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + restBlockSize);
+				} else {
+					break;
+				}
+			} else {
+				arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + BLOCK_SIZE);
+			}
+			response = namenode.path(String.format("%s/alloc", filename)).request().post(Entity.text(""));
+			addressWrapper = response.readEntity(MWBlockAddressWrapper.class);
+			response.close();
+			switch(response.getStatus()){
+				default -> System.out.println("Status check is not yet implemented.");
+			}
+			setDatanode(addressWrapper.datanodeAddress, DATAPORT);
+			uploadBlock(arraySlice, addressWrapper.blockID);
+		}
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
@@ -191,6 +264,7 @@ public class MWDFSClient {
 	}
 
 	public static void main(String[] args) {
+		System.out.println(args.length);
 		if (args.length != 1) {
 			System.err.println("Usage: MWDFSClient <namenode>");
 			System.exit(1);
