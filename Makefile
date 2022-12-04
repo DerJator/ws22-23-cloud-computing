@@ -15,6 +15,9 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 
 all: $(CLASS_FILES)
 
+run-dfs-client: $(DIR_OUT)/mw/dfsclient/MWDFSClient.class
+	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient http://[::]/60998
+
 run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
 	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode
 
