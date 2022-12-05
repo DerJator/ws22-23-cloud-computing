@@ -21,32 +21,28 @@ public class MWDFSClient {
 	// JAX-RS HTTP Client to reach namenode specified at command line
 	private final int BLOCK_SIZE = (int) Math.pow(2, 20);
 	private final WebTarget namenode;
-	private WebTarget datanode;
-	public static final int DATAPORT = 12345;
+	public static final int DATAPORT = 12345; //TODO: Agree on Port for datanodes
 
 	public MWDFSClient(String namenode_str) {
 		Client client = ClientBuilder.newClient();
 		namenode = client.target("http://" + namenode_str + "/namenode");
-		datanode = null;
 	}
 
 
-	public void setDatanode(String datanodeAddress, int port){
+	public WebTarget getDatanode(String datanodeAddress, int port){
 		URI uri = UriBuilder.fromUri(datanodeAddress).port(port).build();
-		datanode = ClientBuilder.newClient().target(uri).path("datablock");
+		return ClientBuilder.newClient().target(uri).path("datablock");
 	}
 
-	public void unsetDatanode() {
-		datanode = null;
-	}
 
 	// ##############################
 	// # LOW-LEVEL PROTOCOL HELPERS #
 	// ##############################
 
-	private void uploadBlock(byte[] block, int blockId) throws MWWebServiceException {
+	private void uploadBlock(byte[] block, String blockId, String datanodeAddress) throws MWWebServiceException {
+		WebTarget datanode = getDatanode(datanodeAddress, DATAPORT);
 		try {
-			Response r = datanode.path(String.valueOf(blockId)).request()
+			Response r = datanode.path(blockId).request()
 					.post(Entity.entity(block, MediaType.APPLICATION_OCTET_STREAM));
 			switch(r.getStatus()) {
 				default -> System.out.println("Status/checking is not yet implemented.");
@@ -56,9 +52,15 @@ public class MWDFSClient {
 		}
 	}
 
-	private byte[] downloadBlock(/* Put arguments here */) throws MWWebServiceException {
-		// FIXME: Implement
-		return null;
+	private byte[] downloadBlock(String blockId, String datanodeAddress) throws MWWebServiceException {
+		byte[] block = null;
+		WebTarget datanode = getDatanode(datanodeAddress, DATAPORT);
+		try {
+			block = datanode.path(blockId).request().get(byte[].class);
+		} catch(Exception e) {
+			e.printStackTrace();
+		}
+		return block;
 	}
 
 
@@ -67,7 +69,10 @@ public class MWDFSClient {
 	// ###########################
 
 	private void listFiles() throws MWWebServiceException {
-		// FIXME: Implement
+		String[] fileNames = namenode.request().get(String[].class);
+		for (String fileName : fileNames) {
+			System.out.println(fileName);
+		}
 	}
 
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
@@ -92,8 +97,19 @@ public class MWDFSClient {
 				restBlockSize = byteFile.length % BLOCK_SIZE,
 				startIndex = 0;
 		byte[] arraySlice = null;
-		Response response = null;
+		Response allocationResponse = null;
 		MWBlockAddressWrapper addressWrapper = null;
+
+		//Try to get lease
+		Response leaseResponse = namenode.path(filename).path("lock").request().post(Entity.text(""));
+		if(leaseResponse.getStatus() == 409) {
+			System.out.printf("The file '%s' is currently locked, try again.%n", filename);
+			return;
+		}
+		//TODO: React to other status codes
+		String leaseID = leaseResponse.readEntity(String.class);
+		leaseResponse.close();
+		//TODO: Renew lease
 
 		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
 		for(int i = 0; i <= nBlocks; i++) {
@@ -107,19 +123,21 @@ public class MWDFSClient {
 			} else {
 				arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + BLOCK_SIZE);
 			}
-			response = namenode.path(String.format("%s/alloc", filename)).request().post(Entity.text(""));
-			addressWrapper = response.readEntity(MWBlockAddressWrapper.class);
-			response.close();
-			switch(response.getStatus()){
+			allocationResponse = namenode.path(String.format("%s/alloc", filename)).request().post(Entity.text(""));
+			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
+			allocationResponse.close();
+			switch(allocationResponse.getStatus()){
 				default -> System.out.println("Status check is not yet implemented.");
 			}
-			setDatanode(addressWrapper.datanodeAddress, DATAPORT);
-			uploadBlock(arraySlice, addressWrapper.blockID);
+			uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress);
 		}
+		//TODO: update file meta data in name node
+		leaseResponse = namenode.path(filename).path("unlock").request().post(Entity.text(""));
+		//TODO: Check status of lease response
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
-		// FIXME: Implement
+
 	}
 
 	private void removeFile(String path) throws MWWebServiceException {
