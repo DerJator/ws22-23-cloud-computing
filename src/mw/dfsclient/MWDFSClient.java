@@ -141,7 +141,10 @@ public class MWDFSClient {
 	}
 
 	private void removeFile(String path) throws MWWebServiceException {
-		// FIXME: Implement
+		Response response = namenode.path(path).request().delete();
+		switch(response.getStatus()){
+			default -> System.out.println("Status/checking is not yet implemented.");
+		}
 	}
 
 
