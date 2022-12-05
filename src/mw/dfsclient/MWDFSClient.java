@@ -29,8 +29,8 @@ public class MWDFSClient {
 	}
 
 
-	public WebTarget getDatanode(String datanodeAddress, int port){
-		URI uri = UriBuilder.fromUri(datanodeAddress).port(port).build();
+	public WebTarget getDatanode(String hostAddress, int port){
+		URI uri = UriBuilder.fromUri(hostAddress).port(port).build();
 		return ClientBuilder.newClient().target(uri).path("datablock");
 	}
 
@@ -39,8 +39,8 @@ public class MWDFSClient {
 	// # LOW-LEVEL PROTOCOL HELPERS #
 	// ##############################
 
-	private void uploadBlock(byte[] block, String blockId, String datanodeAddress) throws MWWebServiceException {
-		WebTarget datanode = getDatanode(datanodeAddress, DATAPORT);
+	private void uploadBlock(byte[] block, String blockId, String hostAddress, int port) throws MWWebServiceException {
+		WebTarget datanode = getDatanode(hostAddress, port);
 		try {
 			Response r = datanode.path(blockId).request()
 					.post(Entity.entity(block, MediaType.APPLICATION_OCTET_STREAM));
@@ -52,9 +52,9 @@ public class MWDFSClient {
 		}
 	}
 
-	private byte[] downloadBlock(String blockId, String datanodeAddress) throws MWWebServiceException {
+	private byte[] downloadBlock(String blockId, String hostAddress, int port) throws MWWebServiceException {
 		byte[] block = null;
-		WebTarget datanode = getDatanode(datanodeAddress, DATAPORT);
+		WebTarget datanode = getDatanode(hostAddress, port);
 		try {
 			block = datanode.path(blockId).request().get(byte[].class);
 		} catch(Exception e) {
@@ -129,7 +129,7 @@ public class MWDFSClient {
 			switch(allocationResponse.getStatus()){
 				default -> System.out.println("Status check is not yet implemented.");
 			}
-			uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress);
+			uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
 		}
 		//TODO: update file meta data in name node
 		leaseResponse = namenode.path(filename).path("unlock").request().post(Entity.text(""));
@@ -137,7 +137,34 @@ public class MWDFSClient {
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
+		List<byte[]> fileBlocks = new ArrayList<>();
+		// Get metadata
+		Response response = namenode.path(path).request().get();
+		switch(response.getStatus()) {
+			default -> System.out.println("Status/checking is not yet implemented.");
+		}
+		MWFileMetaData fileMetaData = response.readEntity(MWFileMetaData.class);
+		List<MWFileMetaData.DataBlock> blockList = fileMetaData.getDataBlocks();
 
+		byte[] assembledFile = new byte[fileMetaData.getSize()];
+		int i = 0;
+		for(MWFileMetaData.DataBlock block : blockList) {
+			byte[] byteBlock = downloadBlock(block.getBlockId(), block.getHost(), block.getPort());
+			for(byte b : byteBlock) {
+				assembledFile[i] = b;
+				i++;
+			}
+		}
+
+		// Save file in specified path
+		try {
+			FileOutputStream fos = new FileOutputStream(path);
+			DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(fos));
+			dos.write(assembledFile);
+		} catch(IOException e) {
+			e.printStackTrace();
+			System.out.printf("Could not save the file under '%s'", path);
+		}
 	}
 
 	private void removeFile(String path) throws MWWebServiceException {
