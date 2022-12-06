@@ -20,7 +20,7 @@ public class MWDFSClient {
 	// JAX-RS HTTP Client to reach namenode specified at command line
 	private final int BLOCK_SIZE = (int) Math.pow(2, 20);
 	private final WebTarget namenode;
-	public static final int DATAPORT = 12345; //TODO: Agree on Port for datanodes
+	public static final int DATAPORT = 38667;
 
 	public MWDFSClient(String namenode_str) {
 		Client client = ClientBuilder.newClient();
