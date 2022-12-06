@@ -179,10 +179,8 @@ public class MWNameNode {
             id = sb.toString();
         } while (allocatedBlockIds.putIfAbsent(id, UNASSIGNED) != null);
 
-        String[] response = new String[2];
-        response[0] = id;
-        response[1] = getNextDataNode();
-        return Response.ok(response).build();
+        MWBlockAddressWrapper blockAddress = new MWBlockAddressWrapper(id, getNextDataNode());
+        return Response.ok(blockAddress).build();
     }
 
     @POST
