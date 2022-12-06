@@ -29,7 +29,7 @@ import org.glassfish.jersey.server.ResourceConfig;
 @Path("namenode")
 public class MWNameNode {
     private static final int PORT = 60998;
-    private static final int LEASE_DURATION = 60;
+    public static final int LEASE_DURATION = 60;
 
     private final ReadWriteLock rwLock;
     private final Lock rLock;

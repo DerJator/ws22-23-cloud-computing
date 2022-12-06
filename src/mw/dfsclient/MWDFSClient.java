@@ -115,7 +115,24 @@ public class MWDFSClient {
 		}
 		String leaseID = leaseResponse.readEntity(String.class);
 		leaseResponse.close();
-		//TODO: Renew lease
+
+		// Create Thread that sends request to renew lease after 90% of the lease duration
+		Runnable runnable = () ->
+		{
+			while(!Thread.currentThread().isInterrupted()) {
+				try {
+					Thread.sleep((long) (0.9 * MWNameNode.LEASE_DURATION * 1000));
+				} catch (InterruptedException e) {
+					throw new RuntimeException(e);
+				}
+				namenode.path(String.format("%s/lock", filename))
+						.queryParam("lease-id", leaseID)
+						.request()
+						.post(Entity.text(""));
+			}
+		};
+		Thread leaseHolder = new Thread(runnable);
+		leaseHolder.start();
 
 		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
 		for(int i = 0; i <= nBlocks; i++) {
@@ -138,6 +155,7 @@ public class MWDFSClient {
 				System.out.printf("Block no %d could not be allocated. HTTP error %d", i, allocationResponse.getStatus());
 			}
 		}
+		leaseHolder.interrupt();
 		//TODO: update file meta data in name node
 		leaseResponse = namenode.path(filename).path("unlock").request().post(Entity.text(""));
 		checkHTTPStatus(leaseResponse);
