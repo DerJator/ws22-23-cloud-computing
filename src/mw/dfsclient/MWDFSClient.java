@@ -174,7 +174,7 @@ public class MWDFSClient {
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
 		for(MWFileMetaData.DataBlock block : blockList) {
-			byte[] byteBlock = downloadBlock(block.getBlockId(), block.getHost(), block.getPort());
+			byte[] byteBlock = downloadBlock(block.getId(), block.getHost(), block.getPort());
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;
