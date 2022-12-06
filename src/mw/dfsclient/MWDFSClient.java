@@ -1,7 +1,6 @@
 package mw.dfsclient;
 
 import java.io.*;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.net.URI;
 import java.util.ArrayList;
@@ -42,11 +41,10 @@ public class MWDFSClient {
 	private void uploadBlock(byte[] block, String blockId, String hostAddress, int port) throws MWWebServiceException {
 		WebTarget datanode = getDatanode(hostAddress, port);
 		try {
-			Response r = datanode.path(blockId).request()
+			Response response = datanode.path(blockId).request()
 					.post(Entity.entity(block, MediaType.APPLICATION_OCTET_STREAM));
-			switch(r.getStatus()) {
-				default -> System.out.println("Status/checking is not yet implemented.");
-			}
+			response.close();
+			checkHTTPStatus(response);
 		} catch(Exception e) {
 			e.printStackTrace();
 		}
@@ -55,12 +53,26 @@ public class MWDFSClient {
 	private byte[] downloadBlock(String blockId, String hostAddress, int port) throws MWWebServiceException {
 		byte[] block = null;
 		WebTarget datanode = getDatanode(hostAddress, port);
-		try {
-			block = datanode.path(blockId).request().get(byte[].class);
-		} catch(Exception e) {
-			e.printStackTrace();
+		Response response = datanode.path(blockId).request().get();
+		if(checkHTTPStatus(response)){
+			block = response.readEntity(byte[].class);
 		}
+		response.close();
 		return block;
+	}
+
+	private boolean checkHTTPStatus(Response response) {
+		switch(response.getStatus()) {
+			case 200 -> {
+				System.out.println("OK - Request successful");
+				return true;
+			}
+			case 400 -> System.out.println("Bad Request - Invalid name");
+			case 409 -> System.out.println("This file is currently locked, try again.");
+			case 413 -> System.out.println("Request Entity Too Large - Block exceeds block size of 2^20 bytes");
+			default -> System.out.printf("Status-checking for %d is not yet implemented.", response.getStatus());
+		}
+		return false;
 	}
 
 
@@ -78,20 +90,16 @@ public class MWDFSClient {
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
 		// Load file from path
 		String filename = Paths.get(path).getFileName().toString();
-		FileInputStream fis = null;
+		byte[] byteFile = null;
 		try {
-			fis = new FileInputStream(path);
-		} catch (FileNotFoundException e) {
-			e.printStackTrace();
-		}
-		assert fis != null;
-		DataInputStream dis = new DataInputStream(new BufferedInputStream(fis));
-		byte[] byteFile = new byte[0];
-		try {
+			FileInputStream fis = new FileInputStream(path);
+			DataInputStream dis = new DataInputStream(new BufferedInputStream(fis));
 			byteFile = dis.readAllBytes();
 		} catch (IOException e) {
 			e.printStackTrace();
+			return;
 		}
+
 		// Determine number of blocks and rest, initialize loop variables
 		int nBlocks = byteFile.length / BLOCK_SIZE,
 				restBlockSize = byteFile.length % BLOCK_SIZE,
@@ -102,11 +110,9 @@ public class MWDFSClient {
 
 		//Try to get lease
 		Response leaseResponse = namenode.path(filename).path("lock").request().post(Entity.text(""));
-		if(leaseResponse.getStatus() == 409) {
-			System.out.printf("The file '%s' is currently locked, try again.%n", filename);
+		if(!checkHTTPStatus(leaseResponse)) {
 			return;
 		}
-		//TODO: React to other status codes
 		String leaseID = leaseResponse.readEntity(String.class);
 		leaseResponse.close();
 		//TODO: Renew lease
@@ -126,26 +132,27 @@ public class MWDFSClient {
 			allocationResponse = namenode.path(String.format("%s/alloc", filename)).request().post(Entity.text(""));
 			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
 			allocationResponse.close();
-			switch(allocationResponse.getStatus()){
-				default -> System.out.println("Status check is not yet implemented.");
+			if(checkHTTPStatus(allocationResponse)) {
+				uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
+			} else {
+				System.out.printf("Block no %d could not be allocated. HTTP error %d", i, allocationResponse.getStatus());
 			}
-			uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
 		}
 		//TODO: update file meta data in name node
 		leaseResponse = namenode.path(filename).path("unlock").request().post(Entity.text(""));
-		//TODO: Check status of lease response
+		checkHTTPStatus(leaseResponse);
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
 		List<byte[]> fileBlocks = new ArrayList<>();
 		// Get metadata
 		Response response = namenode.path(path).request().get();
-		switch(response.getStatus()) {
-			default -> System.out.println("Status/checking is not yet implemented.");
-		}
+		if(!checkHTTPStatus(response))
+			return;
+
+		// Iterate through blocks and download each to assemble the file
 		MWFileMetaData fileMetaData = response.readEntity(MWFileMetaData.class);
 		List<MWFileMetaData.DataBlock> blockList = fileMetaData.getDataBlocks();
-
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
 		for(MWFileMetaData.DataBlock block : blockList) {
@@ -169,9 +176,7 @@ public class MWDFSClient {
 
 	private void removeFile(String path) throws MWWebServiceException {
 		Response response = namenode.path(path).request().delete();
-		switch(response.getStatus()){
-			default -> System.out.println("Status/checking is not yet implemented.");
-		}
+		checkHTTPStatus(response);
 	}
 
 
