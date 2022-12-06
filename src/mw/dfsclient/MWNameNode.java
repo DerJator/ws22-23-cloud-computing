@@ -3,8 +3,11 @@ package mw.dfsclient;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -36,12 +39,31 @@ public class MWNameNode {
     private final Lock wLock;
 
     private final Map<String, MetaDataLockStatusWrapper> files;
+    private final Map<String, MWFileMetaData> allocatedBlockIds;
+    private static final MWFileMetaData UNASSIGNED = new MWFileMetaData("");
+
+    private static final List<String> dataNodes = new ArrayList<>();
+    private static int currentDataNode = 0;
+    private static final String alphanum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    private static final SecureRandom secRandom = new SecureRandom();
 
     public MWNameNode() {
         this.files = new HashMap<>();
+        this.allocatedBlockIds = new ConcurrentHashMap<>();
         rwLock = new ReentrantReadWriteLock();
         rLock = rwLock.readLock();
         wLock = rwLock.writeLock();
+    }
+
+    private static void addDataNode(String node) {
+        dataNodes.add(node);
+    }
+
+    private static String getNextDataNode() {
+        String r = dataNodes.get(currentDataNode);
+        currentDataNode = (currentDataNode + 1) % dataNodes.size();
+
+        return r;
     }
 
     @GET
@@ -144,6 +166,54 @@ public class MWNameNode {
         }
     }
 
+    @POST
+    @Path("{fileName}/alloc")
+    public Response allocateBlock(@PathParam("fileName") String fileName) {
+        String id;
+        do {
+            int length = 32;
+            StringBuilder sb = new StringBuilder(length);
+            for (int i = 0; i < length; ++i)
+                sb.append(alphanum.charAt(secRandom.nextInt(alphanum.length())));
+
+            id = sb.toString();
+        } while (allocatedBlockIds.putIfAbsent(id, UNASSIGNED) != null);
+
+        String[] response = new String[2];
+        response[0] = id;
+        response[1] = getNextDataNode();
+        return Response.ok(response).build();
+    }
+
+    @POST
+    @Path("{fileName}/commit")
+    public Response updateMetaData(@PathParam("fileName") String fileName,
+            @QueryParam("lease-id") @DefaultValue("") String leaseId,
+            @QueryParam("size-inc") @DefaultValue("") String sizeInc,
+            @QueryParam("append-block") @DefaultValue("") String blockId,
+            @QueryParam("block-node-host") @DefaultValue("") String nodeHost,
+            @QueryParam("block-node-port") @DefaultValue("") String nodePort) {
+        MetaDataLockStatusWrapper w = files.get(fileName);
+        if (w == null)
+            return Response.status(Status.NOT_FOUND).build();
+        if (!w.getLockStatus().isValid() || !w.getLockStatus().getLeaseId().equals(leaseId))
+            return Response.status(Status.CONFLICT).build();
+
+        MWFileMetaData metaData = w.getMetaData();
+
+        if (sizeInc != "") {
+            metaData.increaseSize(Integer.parseInt(sizeInc));
+        }
+
+        if (blockId != "" && nodeHost != "" && nodePort != "") {
+            metaData.appendDataBlock(blockId, nodeHost, Integer.parseInt(nodePort));
+        } else if (blockId != "" || nodeHost != "" || nodePort != "") {
+            return Response.status(Status.BAD_REQUEST).build();
+        }
+
+        return Response.ok().build();
+    }
+
     @DELETE
     @Path("{fileName}")
     public synchronized Response deleteFile(@PathParam("fileName") String fileName) {
@@ -166,6 +236,10 @@ public class MWNameNode {
     }
 
     public static void main(String[] args) {
+        for (String node : args) {
+            addDataNode(node);
+        }
+
         URI uri = UriBuilder.fromUri("http://[::]/").port(PORT).build();
         ResourceConfig config = new ResourceConfig(MWNameNode.class);
         GrizzlyHttpServerFactory.createHttpServer(uri, config);
@@ -198,9 +272,6 @@ public class MWNameNode {
     private class LockStatus {
         private String leaseId;
         private Instant validUntil;
-
-        private static final String alphanum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-        private static final SecureRandom secRandom = new SecureRandom();
 
         public LockStatus() {
             generateLeaseId();

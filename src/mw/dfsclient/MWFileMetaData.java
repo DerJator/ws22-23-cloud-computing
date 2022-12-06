@@ -27,19 +27,31 @@ public class MWFileMetaData {
         return Collections.unmodifiableList(dataBlocks);
     }
 
-    public void appendDataBlock(String host, int port, String blockId) {
-        this.dataBlocks.add(new DataBlock(host, port, blockId));
+
+    public void appendDataBlock(String id, String host, int port) {
+        this.dataBlocks.add(new DataBlock(id, host, port));
     }
 
+    public void increaseSize(int i) {
+        this.size += Math.abs(i);
+    }
+
+
     public class DataBlock {
+        private String id;
         private String host;
         private int port;
-        private String blockId;
 
-        public DataBlock(String host, int port, String blockId) {
+
+
+        public DataBlock(String id, String host, int port) {
+            this.id = id;
             this.host = host;
             this.port = port;
-            this.blockId = blockId;
+        }
+
+        public String getId() {
+            return id;
         }
 
         public String getHost() {
@@ -50,8 +62,5 @@ public class MWFileMetaData {
             return port;
         }
 
-        public String getBlockId(){
-            return blockId;
-        }
     }
 }
