@@ -11,14 +11,14 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 
 ########################################
 
-.PHONY: all run-name-node
+.PHONY: all run-name-node run-data-node
 
 all: $(CLASS_FILES)
 
 run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
 	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode
 
-run-data-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
+run-data-node:
 	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode
 
 #run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
