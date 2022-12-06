@@ -18,6 +18,9 @@ all: $(CLASS_FILES)
 run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
 	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode
 
+run-data-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
+	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode
+
 #run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
 #	java -classpath $(CLASSPATH) mw.hybridcloud.MWCloudController
 
