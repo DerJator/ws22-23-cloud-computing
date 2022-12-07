@@ -48,7 +48,7 @@ public class MWDFSClient {
 			response.close();
 			checkHTTPStatus(response);
 		} catch(Exception e) {
-			e.printStackTrace();
+			throw new MWWebServiceException(e.getCause());
 		}
 	}
 
@@ -107,10 +107,6 @@ public class MWDFSClient {
 			return;
 		}
 
-		// Determine number of blocks and rest, initialize loop variables
-		int nBlocks = byteFile.length / BLOCK_SIZE,
-				restBlockSize = byteFile.length % BLOCK_SIZE,
-				startIndex = 0;
 		byte[] arraySlice = null;
 		Response allocationResponse = null;
 		MWBlockAddressWrapper addressWrapper = null;
@@ -141,35 +137,63 @@ public class MWDFSClient {
 		Thread leaseHolder = new Thread(runnable);
 		leaseHolder.start();
 
+		// Determine number of blocks and rest, initialize loop variables
+		int nBlocks = byteFile.length / BLOCK_SIZE,
+				restBlockSize = byteFile.length % BLOCK_SIZE,
+				startIndex, currentBlockSize,
+				port = DATAPORT;
 		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
 		for(int i = 0; i <= nBlocks; i++) {
+			// Slice part of file into block
 			startIndex = i * BLOCK_SIZE;
 			if(i == nBlocks) {
-				if(restBlockSize > 0) {
-					arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + restBlockSize);
-				} else {
+				if(restBlockSize > 0)
+					currentBlockSize = restBlockSize;
+				else
 					break;
-				}
 			} else {
-				arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + BLOCK_SIZE);
+				currentBlockSize = BLOCK_SIZE;
 			}
+			arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + currentBlockSize);
+			// Allocate block ID and upload block
 			allocationResponse = namenode.path(String.format("%s/alloc", filename))
 					.request()
 					.post(Entity.text(""));
 			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
 			allocationResponse.close();
 			if(checkHTTPStatus(allocationResponse)) {
-				uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
+				try {
+					// TODO: Determine port dynamically
+					uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, port);
+				} catch(MWWebServiceException e) {
+					e.printStackTrace();
+					System.out.printf("Upload of block no %d failed.", i);
+				}
 			} else {
 				System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
 			}
+			//TODO: update file meta data in name node
+			Response metadataResponse = namenode.path(filename).path("commit")
+					.queryParam("lease-id", leaseID)
+					.queryParam("size-inc", currentBlockSize)
+					.queryParam("append-block", addressWrapper.blockID)
+					.queryParam("block-node-host", addressWrapper.datanodeAddress)
+					.queryParam("block-node-port", port)
+					.request().post(Entity.text(""));
+			if(!checkHTTPStatus(metadataResponse)) {
+				System.out.println("Update of file meta data failed. Stop upload.");
+				return;
+			}
+			metadataResponse.close();
 		}
 		leaseHolder.interrupt();
-		//TODO: update file meta data in name node
+
+		// Unlock file
 		leaseResponse = namenode.path(filename).path("unlock")
 				.queryParam("lease-id", leaseID)
 				.request().post(Entity.text(""));
-		checkHTTPStatus(leaseResponse);
+		if(checkHTTPStatus(leaseResponse))
+			System.out.printf("Successfully uploaded file '%s'%n.", path);
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
@@ -181,10 +205,10 @@ public class MWDFSClient {
 
 		// Iterate through blocks and download each to assemble the file
 		MWFileMetaData fileMetaData = response.readEntity(MWFileMetaData.class);
-		List<MWFileMetaData.DataBlock> blockList = fileMetaData.getDataBlocks();
+		List<DataBlock> blockList = fileMetaData.getDataBlocks();
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
-		for(MWFileMetaData.DataBlock block : blockList) {
+		for(DataBlock block : blockList) {
 			byte[] byteBlock = downloadBlock(block.getId(), block.getHost(), block.getPort());
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
@@ -194,9 +218,11 @@ public class MWDFSClient {
 
 		// Save file in specified path
 		try {
-			FileOutputStream fos = new FileOutputStream(path);
+			new File("dfs-download").mkdirs();
+			FileOutputStream fos = new FileOutputStream("dfs-download/" + path);
 			DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(fos));
 			dos.write(assembledFile);
+			System.out.printf("Successfully downloaded '%s' into 'dfs-download/%s'%n", path, path);
 		} catch(IOException e) {
 			e.printStackTrace();
 			System.out.printf("Could not save the file under '%s'%n", path);
