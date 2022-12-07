@@ -13,25 +13,22 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import javax.inject.Singleton;
-import javax.ws.rs.DELETE;
-import javax.ws.rs.DefaultValue;
-import javax.ws.rs.GET;
-import javax.ws.rs.POST;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.QueryParam;
+import javax.ws.rs.*;
 import javax.ws.rs.client.Entity;
+import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.UriBuilder;
 
+import mw.path.MWErrorHandler;
+import mw.path.MWPathServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.glassfish.jersey.server.ResourceConfig;
 
 @Singleton
 @Path("namenode")
 public class MWNameNode {
-    private static final int PORT = 60998;
+    public static final int PORT = 60998;
     public static final int LEASE_DURATION = 60;
 
     private final ReadWriteLock rwLock;
@@ -115,7 +112,7 @@ public class MWNameNode {
             newFileWrapper.setLockStatus(new LockStatus());
 
             wLock.unlock();
-            return Response.ok(Entity.text(newFileWrapper.getLockStatus().getLeaseId())).build();
+            return Response.ok(newFileWrapper.getLockStatus().getLeaseId()).build();
         } else {
             // file already exists. try to lock it or refresh lease
             boolean locked = oldEntry.getLockStatus().isValid();
@@ -179,8 +176,15 @@ public class MWNameNode {
             id = sb.toString();
         } while (allocatedBlockIds.putIfAbsent(id, UNASSIGNED) != null);
 
-        MWBlockAddressWrapper blockAddress = new MWBlockAddressWrapper(id, getNextDataNode());
-        return Response.ok(blockAddress).build();
+        MWBlockAddressWrapper addressWrapper = null;
+        try {
+            addressWrapper = new MWBlockAddressWrapper(id, getNextDataNode());
+        } catch(IndexOutOfBoundsException e) {
+            System.out.println("Could not allocate block because no datanode address was given upon creation!");
+            return Response.status(Status.INTERNAL_SERVER_ERROR).build();
+        }
+
+        return Response.ok(addressWrapper).build();
     }
 
     @POST

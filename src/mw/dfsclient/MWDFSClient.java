@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 
+import javax.print.attribute.standard.Media;
 import javax.ws.rs.client.Client;
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.Entity;
@@ -22,14 +23,15 @@ public class MWDFSClient {
 	private final WebTarget namenode;
 	public static final int DATAPORT = 38667;
 
-	public MWDFSClient(String namenode_str) {
+	public MWDFSClient(String namenodeAddress) {
 		Client client = ClientBuilder.newClient();
-		namenode = client.target("http://" + namenode_str + "/namenode");
+		URI uri = UriBuilder.fromUri("http://" + namenodeAddress).port(MWNameNode.PORT).build();
+		namenode = client.target(uri).path("/namenode");
 	}
 
 
 	public WebTarget getDatanode(String hostAddress, int port){
-		URI uri = UriBuilder.fromUri(hostAddress).port(port).build();
+		URI uri = UriBuilder.fromUri("http://" + hostAddress).port(port).build();
 		return ClientBuilder.newClient().target(uri).path("datablock");
 	}
 
@@ -64,13 +66,15 @@ public class MWDFSClient {
 	private boolean checkHTTPStatus(Response response) {
 		switch(response.getStatus()) {
 			case 200 -> {
-				System.out.println("OK - Request successful");
+				//System.out.println("OK - Request successful");
 				return true;
 			}
 			case 400 -> System.out.println("Bad Request - Invalid name");
+			case 404 -> System.out.println("No File Found");
 			case 409 -> System.out.println("This file is currently locked, try again.");
 			case 413 -> System.out.println("Request Entity Too Large - Block exceeds block size of 2^20 bytes");
-			default -> System.out.printf("Status-checking for %d is not yet implemented.", response.getStatus());
+			case 500 -> System.out.println("Internal Server Error");
+			default -> System.out.printf("Status-checking for %d is not yet implemented.%n", response.getStatus());
 		}
 		return false;
 	}
@@ -81,9 +85,12 @@ public class MWDFSClient {
 	// ###########################
 
 	private void listFiles() throws MWWebServiceException {
-		String[] fileNames = namenode.request().get(String[].class);
-		for (String fileName : fileNames) {
-			System.out.println(fileName);
+		Response response = namenode.request().get();
+		if(checkHTTPStatus(response)) {
+			String[] fileNames = response.readEntity(String[].class);
+			for (String fileName : fileNames) {
+				System.out.println(fileName);
+			}
 		}
 	}
 
@@ -96,7 +103,7 @@ public class MWDFSClient {
 			DataInputStream dis = new DataInputStream(new BufferedInputStream(fis));
 			byteFile = dis.readAllBytes();
 		} catch (IOException e) {
-			e.printStackTrace();
+			System.out.printf("The file '%s' cannot be found!%n", filename);
 			return;
 		}
 
@@ -123,7 +130,7 @@ public class MWDFSClient {
 				try {
 					Thread.sleep((long) (0.9 * MWNameNode.LEASE_DURATION * 1000));
 				} catch (InterruptedException e) {
-					throw new RuntimeException(e);
+					//System.out.printf("Thread %s was terminated.%n", Thread.currentThread().toString());
 				}
 				namenode.path(String.format("%s/lock", filename))
 						.queryParam("lease-id", leaseID)
@@ -146,18 +153,22 @@ public class MWDFSClient {
 			} else {
 				arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + BLOCK_SIZE);
 			}
-			allocationResponse = namenode.path(String.format("%s/alloc", filename)).request().post(Entity.text(""));
+			allocationResponse = namenode.path(String.format("%s/alloc", filename))
+					.request()
+					.post(Entity.text(""));
 			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
 			allocationResponse.close();
 			if(checkHTTPStatus(allocationResponse)) {
 				uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
 			} else {
-				System.out.printf("Block no %d could not be allocated. HTTP error %d", i, allocationResponse.getStatus());
+				System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
 			}
 		}
 		leaseHolder.interrupt();
 		//TODO: update file meta data in name node
-		leaseResponse = namenode.path(filename).path("unlock").request().post(Entity.text(""));
+		leaseResponse = namenode.path(filename).path("unlock")
+				.queryParam("lease-id", leaseID)
+				.request().post(Entity.text(""));
 		checkHTTPStatus(leaseResponse);
 	}
 
@@ -188,7 +199,7 @@ public class MWDFSClient {
 			dos.write(assembledFile);
 		} catch(IOException e) {
 			e.printStackTrace();
-			System.out.printf("Could not save the file under '%s'", path);
+			System.out.printf("Could not save the file under '%s'%n", path);
 		}
 	}
 
