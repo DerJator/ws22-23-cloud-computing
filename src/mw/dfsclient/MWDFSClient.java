@@ -111,7 +111,7 @@ public class MWDFSClient {
 		Response allocationResponse = null;
 		MWBlockAddressWrapper addressWrapper = null;
 
-		//Try to get lease
+		// Try to get lease
 		Response leaseResponse = namenode.path(filename).path("lock").request().post(Entity.text(""));
 		if(!checkHTTPStatus(leaseResponse)) {
 			return;
@@ -156,35 +156,38 @@ public class MWDFSClient {
 			}
 			arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + currentBlockSize);
 			// Allocate block ID and upload block
-			allocationResponse = namenode.path(String.format("%s/alloc", filename))
-					.request()
-					.post(Entity.text(""));
-			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
-			allocationResponse.close();
-			if(checkHTTPStatus(allocationResponse)) {
-				try {
-					// TODO: Determine port dynamically
-					uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, port);
-				} catch(MWWebServiceException e) {
-					e.printStackTrace();
-					System.out.printf("Upload of block no %d failed.", i);
+			for (int repIdx = 0; repIdx < replicas; repIdx++) {
+				allocationResponse = namenode.path(String.format("%s/alloc", filename))
+						.request()
+						.post(Entity.text(""));
+				addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
+				allocationResponse.close();
+				if (checkHTTPStatus(allocationResponse)) {
+					try {
+						// TODO: Determine port dynamically
+						uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, port);
+					} catch (MWWebServiceException e) {
+						e.printStackTrace();
+						System.out.printf("Upload of block no %d failed.", i);
+					}
+				} else {
+					System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
 				}
-			} else {
-				System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
+
+				//TODO: update file meta data in name node
+				Response metadataResponse = namenode.path(filename).path("commit")
+						.queryParam("lease-id", leaseID)
+						.queryParam("size-inc", currentBlockSize)
+						.queryParam("append-block", addressWrapper.blockID)
+						.queryParam("block-node-host", addressWrapper.datanodeAddress)
+						.queryParam("block-node-port", port)
+						.request().post(Entity.text(""));
+				if (!checkHTTPStatus(metadataResponse)) {
+					System.out.println("Update of file meta data failed. Stop upload.");
+					return;
+				}
+				metadataResponse.close();
 			}
-			//TODO: update file meta data in name node
-			Response metadataResponse = namenode.path(filename).path("commit")
-					.queryParam("lease-id", leaseID)
-					.queryParam("size-inc", currentBlockSize)
-					.queryParam("append-block", addressWrapper.blockID)
-					.queryParam("block-node-host", addressWrapper.datanodeAddress)
-					.queryParam("block-node-port", port)
-					.request().post(Entity.text(""));
-			if(!checkHTTPStatus(metadataResponse)) {
-				System.out.println("Update of file meta data failed. Stop upload.");
-				return;
-			}
-			metadataResponse.close();
 		}
 		leaseHolder.interrupt();
 
