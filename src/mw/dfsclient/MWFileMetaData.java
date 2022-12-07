@@ -9,6 +9,8 @@ public class MWFileMetaData {
     private int size;
     private List<DataBlock> dataBlocks;
 
+    public MWFileMetaData() {
+    }
     public MWFileMetaData(String name) {
         this.name = name;
         this.size = 0;
@@ -19,14 +21,25 @@ public class MWFileMetaData {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public int getSize() {
         return size;
+    }
+
+    public void setSize(int size) {
+        this.size = size;
     }
 
     public List<DataBlock> getDataBlocks() {
         return Collections.unmodifiableList(dataBlocks);
     }
 
+    public void setDataBlocks(List<DataBlock> dataBlocks) {
+        this.dataBlocks = new ArrayList<>(dataBlocks);
+    }
 
     public void appendDataBlock(String id, String host, int port) {
         this.dataBlocks.add(new DataBlock(id, host, port));
@@ -34,33 +47,5 @@ public class MWFileMetaData {
 
     public void increaseSize(int i) {
         this.size += Math.abs(i);
-    }
-
-
-    public class DataBlock {
-        private String id;
-        private String host;
-        private int port;
-
-
-
-        public DataBlock(String id, String host, int port) {
-            this.id = id;
-            this.host = host;
-            this.port = port;
-        }
-
-        public String getId() {
-            return id;
-        }
-
-        public String getHost() {
-            return host;
-        }
-
-        public int getPort() {
-            return port;
-        }
-
     }
 }
