@@ -9,6 +9,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.List;
 
 import mw.dfsclient.MWNameNode.LockStatus;
 import mw.dfsclient.MWNameNode.MetaDataLockStatusWrapper;
@@ -124,11 +125,19 @@ public class MWNameNodeJournal {
                     journalDos.writeInt(mdlsWrapper.getMetaData().getSize());
                     journalDos.writeInt(blockId.length());
                     journalDos.write(blockId.getBytes());
-                    for (MWFileMetaData.DataBlock block : mdlsWrapper.getMetaData().getDataBlocks()) {
+                    for (DataBlock block : mdlsWrapper.getMetaData().getDataBlocks()) {
                         if (block.getId().equals(blockId)) {
-                            journalDos.writeInt(block.getHost().getBytes().length);
-                            journalDos.write(block.getHost().getBytes());
-                            journalDos.writeInt(block.getPort());
+                            List<String> hosts = block.getHosts();
+                            List<Integer> ports = block.getPorts();
+                            journalDos.writeInt(hosts.size());
+                            for (int i = 0; i < block.getHosts().size(); ++i) {
+                                String host = hosts.get(i);
+                                int port = ports.get(i);
+
+                                journalDos.writeInt(host.length());
+                                journalDos.write(host.getBytes());
+                                journalDos.writeInt(port);
+                            }
                             break;
                         }
                     }
@@ -217,11 +226,15 @@ public class MWNameNodeJournal {
 
                         int blockIdLength = journalDis.readInt();
                         String blockId = new String(journalDis.readNBytes(blockIdLength));
-                        int hostLength = journalDis.readInt();
-                        String host = new String(journalDis.readNBytes(hostLength));
-                        int port = journalDis.readInt();
+                        int numBlocks = journalDis.readInt();
+                        for (int i = 0; i < numBlocks; ++i) {
+                            int hostLength = journalDis.readInt();
+                            String host = new String(journalDis.readNBytes(hostLength));
+                            int port = journalDis.readInt();
 
-                        metaData.appendDataBlock(blockId, host, port);
+                            metaData.appendDataBlock(blockId, host, port);
+                        }
+
                         break;
                     }
                     case RefreshLock: {
@@ -284,12 +297,21 @@ public class MWNameNodeJournal {
             stateDos.writeInt(mdlsWrapper.getMetaData().getSize());
             // file blocks
             stateDos.writeInt(mdlsWrapper.getMetaData().getDataBlocks().size());
-            for (MWFileMetaData.DataBlock block : mdlsWrapper.getMetaData().getDataBlocks()) {
+            for (DataBlock block : mdlsWrapper.getMetaData().getDataBlocks()) {
                 stateDos.writeInt(block.getId().getBytes().length);
                 stateDos.write(block.getId().getBytes());
-                stateDos.writeInt(block.getHost().getBytes().length);
-                stateDos.write(block.getHost().getBytes());
-                stateDos.writeInt(block.getPort());
+
+                List<String> hosts = block.getHosts();
+                List<Integer> ports = block.getPorts();
+                stateDos.writeInt(hosts.size());
+                for (int i = 0; i < block.getHosts().size(); ++i) {
+                    String host = hosts.get(i);
+                    int port = ports.get(i);
+
+                    stateDos.writeInt(host.length());
+                    stateDos.write(host.getBytes());
+                    stateDos.writeInt(port);
+                }
             }
             // lock owner
             stateDos.writeInt(mdlsWrapper.getLockStatus().getLeaseId().getBytes().length);
@@ -331,12 +353,15 @@ public class MWNameNodeJournal {
                 int idLength = stateDis.readInt();
                 String id = new String(stateDis.readNBytes(idLength));
 
-                int hostLength = stateDis.readInt();
-                String host = new String(stateDis.readNBytes(hostLength));
+                int hostsSize = stateDis.readInt();
+                for (int k = 0; k < hostsSize; ++k) {
+                    int hostLength = stateDis.readInt();
+                    String host = new String(stateDis.readNBytes(hostLength));
+                    int port = stateDis.readInt();
 
-                int port = stateDis.readInt();
+                    metaData.appendDataBlock(id, host, port);
+                }
 
-                metaData.appendDataBlock(id, host, port);
             }
             // lock owner
             int lockLeaseIdLength = stateDis.readInt();
