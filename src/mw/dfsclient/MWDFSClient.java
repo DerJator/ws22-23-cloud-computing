@@ -70,6 +70,7 @@ public class MWDFSClient {
 				return true;
 			}
 			case 400 -> System.out.println("Bad Request - Invalid name");
+			case 401 -> System.out.println("Bad Request - Number of replica too high");
 			case 404 -> System.out.println("No File Found");
 			case 409 -> System.out.println("This file is currently locked, try again.");
 			case 413 -> System.out.println("Request Entity Too Large - Block exceeds block size of 2^20 bytes");
@@ -95,6 +96,12 @@ public class MWDFSClient {
 	}
 
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
+		Response replicationResponse = namenode.path("replication").path(String.valueOf(replicas)).request().get();
+		if(!checkHTTPStatus(replicationResponse)) {
+			return;
+		}
+		replicationResponse.close();
+
 		// Load file from path
 		String filename = Paths.get(path).getFileName().toString();
 		byte[] byteFile = null;
