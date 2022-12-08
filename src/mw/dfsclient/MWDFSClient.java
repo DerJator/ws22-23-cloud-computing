@@ -196,7 +196,6 @@ public class MWDFSClient {
 				//TODO: update file meta data in name node
 				Response metadataResponse = namenode.path(filename).path("commit")
 						.queryParam("lease-id", leaseID)
-						.queryParam("size-inc", currentBlockSize)
 						.queryParam("append-block", currentBlockID)
 						.queryParam("block-node-host", addressWrapper.datanodeAddress)
 						.queryParam("block-node-port", port)
@@ -207,6 +206,15 @@ public class MWDFSClient {
 				}
 				metadataResponse.close();
 			}
+			Response metadataResponse = namenode.path(filename).path("commit")
+					.queryParam("lease-id", leaseID)
+					.queryParam("size-inc", currentBlockSize)
+					.request().post(Entity.text(""));
+			if (!checkHTTPStatus(metadataResponse)) {
+				System.out.println("Update of file meta data failed. Stop upload.");
+				return;
+			}
+			metadataResponse.close();
 		}
 		leaseHolder.interrupt();
 
@@ -228,6 +236,8 @@ public class MWDFSClient {
 		// Iterate through blocks and download each to assemble the file
 		MWFileMetaData fileMetaData = response.readEntity(MWFileMetaData.class);
 		List<DataBlock> blockList = fileMetaData.getDataBlocks();
+		System.out.println(blockList.size());
+		System.out.println(fileMetaData.getSize());
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
 		for(DataBlock block : blockList) {
