@@ -47,9 +47,7 @@ public class MWFileMetaData {
                 dataBlock.setHosts(newHosts);
 
                 ArrayList<Integer> newPorts = new ArrayList<>(dataBlock.getPorts());
-                System.out.println(newPorts);
                 newPorts.add(port);
-                System.out.println(port);
                 dataBlock.setPorts(newPorts);
                 return;
             }

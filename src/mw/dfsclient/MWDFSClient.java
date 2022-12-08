@@ -1,6 +1,7 @@
 package mw.dfsclient;
 
 import java.io.*;
+import java.net.ConnectException;
 import java.nio.file.Paths;
 import java.net.URI;
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import javax.print.attribute.standard.Media;
+import javax.ws.rs.ProcessingException;
 import javax.ws.rs.client.Client;
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.Entity;
@@ -56,11 +58,15 @@ public class MWDFSClient {
 	private byte[] downloadBlock(String blockId, String hostAddress, int port) throws MWWebServiceException {
 		byte[] block = null;
 		WebTarget datanode = getDatanode(hostAddress, port);
-		Response response = datanode.path(blockId).request().get();
-		if(checkHTTPStatus(response)){
-			block = response.readEntity(byte[].class);
+		try {
+			Response response = datanode.path(blockId).request().get();
+			if(checkHTTPStatus(response)){
+				block = response.readEntity(byte[].class);
+			}
+			response.close();
+		} catch (ProcessingException pe) {
+			System.out.println("Data node not reachable. Try to use next node...");
 		}
-		response.close();
 		return block;
 	}
 
@@ -175,7 +181,6 @@ public class MWDFSClient {
 				if (repIdx == 0) {
 					currentBlockID = addressWrapper.blockID;
 				}
-				System.out.println(currentBlockID);
 				if (checkHTTPStatus(allocationResponse)) {
 					try {
 						// TODO: Determine port dynamically
@@ -226,8 +231,14 @@ public class MWDFSClient {
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
 		for(DataBlock block : blockList) {
-			// TODO: Do also consider other hosts if sth breaks
-			byte[] byteBlock = downloadBlock(block.getId(), block.getHosts().get(0), block.getPorts().get(0));
+			// Consider other replicas if byteBlock remains null
+			byte[] byteBlock = null;
+			for (int try_replica = 0; try_replica < block.getHosts().size(); try_replica++) {
+				byteBlock = downloadBlock(
+						block.getId(), block.getHosts().get(try_replica), block.getPorts().get(try_replica));
+				if (byteBlock != null) break;	// Found a useful replica
+			}
+
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;
