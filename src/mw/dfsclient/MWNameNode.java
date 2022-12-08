@@ -1,5 +1,7 @@
 package mw.dfsclient;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -13,17 +15,22 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import javax.inject.Singleton;
-import javax.ws.rs.*;
+import javax.ws.rs.DELETE;
+import javax.ws.rs.DefaultValue;
+import javax.ws.rs.GET;
+import javax.ws.rs.POST;
+import javax.ws.rs.Path;
+import javax.ws.rs.PathParam;
+import javax.ws.rs.QueryParam;
 import javax.ws.rs.client.Entity;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.UriBuilder;
 
-import mw.path.MWErrorHandler;
-import mw.path.MWPathServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.glassfish.jersey.server.ResourceConfig;
+
+import mw.dfsclient.MWNameNodeJournal.JournalEntryType;
 
 @Singleton
 @Path("namenode")
@@ -32,24 +39,36 @@ public class MWNameNode {
     public static final int LEASE_DURATION = 60;
 
     private final ReadWriteLock rwLock;
-    private final Lock rLock;
-    private final Lock wLock;
+    final Lock rLock;
+    final Lock wLock;
 
-    private final Map<String, MetaDataLockStatusWrapper> files;
-    private final Map<String, MWFileMetaData> allocatedBlockIds;
-    private static final MWFileMetaData UNASSIGNED = new MWFileMetaData("");
+    final Map<String, MetaDataLockStatusWrapper> files;
+    // basically we only need a Set. But the atomic putIfAbsent method of Map is
+    // quite convenient for synchronization. So we use a map and put this UNASSIGNED
+    // constant as value so we can differentiate between previous mapping was "null"
+    // or non-existent
+    final Map<String, MWFileMetaData> allocatedBlockIds;
+    static final MWFileMetaData UNASSIGNED = new MWFileMetaData("");
 
     private static final List<String> dataNodes = new ArrayList<>();
     private static int currentDataNode = 0;
     private static final String alphanum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     private static final SecureRandom secRandom = new SecureRandom();
 
-    public MWNameNode() {
+    private final MWNameNodeJournal journal;
+
+    public MWNameNode() throws FileNotFoundException {
         this.files = new HashMap<>();
         this.allocatedBlockIds = new ConcurrentHashMap<>();
         rwLock = new ReentrantReadWriteLock();
         rLock = rwLock.readLock();
         wLock = rwLock.writeLock();
+        this.journal = new MWNameNodeJournal("", this);
+        try {
+            journal.loadJournal();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     private static void addDataNode(String node) {
@@ -112,6 +131,8 @@ public class MWNameNode {
             newFileWrapper.setLockStatus(new LockStatus());
 
             wLock.unlock();
+
+            journal.writeJournal(newFileWrapper, null, JournalEntryType.CreateFile);
             return Response.ok(newFileWrapper.getLockStatus().getLeaseId()).build();
         } else {
             // file already exists. try to lock it or refresh lease
@@ -123,6 +144,8 @@ public class MWNameNode {
                     oldEntry.getLockStatus().refreshLease();
 
                     wLock.unlock();
+
+                    journal.writeJournal(oldEntry, null, JournalEntryType.RefreshLock);
                     return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
                 } else {
                     // file is locked by other client
@@ -132,8 +155,9 @@ public class MWNameNode {
             } else {
                 // lock file
                 oldEntry.setLockStatus(new LockStatus());
-
                 wLock.unlock();
+
+                journal.writeJournal(oldEntry, null, JournalEntryType.LockFile);
                 return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
             }
         }
@@ -157,6 +181,8 @@ public class MWNameNode {
 
         if (leaseId.equals(w.getLockStatus().getLeaseId())) {
             w.getLockStatus().invalidate();
+
+            journal.writeJournal(w, null, JournalEntryType.UnlockFile);
             return Response.ok().build();
         } else {
             return Response.status(Status.FORBIDDEN).build();
@@ -179,11 +205,12 @@ public class MWNameNode {
         MWBlockAddressWrapper addressWrapper = null;
         try {
             addressWrapper = new MWBlockAddressWrapper(id, getNextDataNode());
-        } catch(IndexOutOfBoundsException e) {
+        } catch (IndexOutOfBoundsException e) {
             System.out.println("Could not allocate block because no datanode address was given upon creation!");
             return Response.status(Status.INTERNAL_SERVER_ERROR).build();
         }
 
+        journal.writeJournal(null, id, JournalEntryType.AllocBlock);
         return Response.ok(addressWrapper).build();
     }
 
@@ -200,6 +227,10 @@ public class MWNameNode {
             return Response.status(Status.NOT_FOUND).build();
         if (!w.getLockStatus().isValid() || !w.getLockStatus().getLeaseId().equals(leaseId))
             return Response.status(Status.CONFLICT).build();
+        if ((blockId != "" || nodeHost != "" || nodePort != "")
+                && !(blockId != "" && nodeHost != "" && nodePort != "")) {
+            return Response.status(Status.BAD_REQUEST).build();
+        }
 
         MWFileMetaData metaData = w.getMetaData();
 
@@ -209,10 +240,9 @@ public class MWNameNode {
 
         if (blockId != "" && nodeHost != "" && nodePort != "") {
             metaData.appendDataBlock(blockId, nodeHost, Integer.parseInt(nodePort));
-        } else if (blockId != "" || nodeHost != "" || nodePort != "") {
-            return Response.status(Status.BAD_REQUEST).build();
         }
 
+        journal.writeJournal(w, blockId, JournalEntryType.UpdateMetaData);
         return Response.ok().build();
     }
 
@@ -234,6 +264,8 @@ public class MWNameNode {
 
         files.remove(fileName);
         wLock.unlock();
+
+        journal.writeJournal(w, null, JournalEntryType.DeleteFile);
         return Response.ok().build();
     }
 
@@ -247,7 +279,7 @@ public class MWNameNode {
         GrizzlyHttpServerFactory.createHttpServer(uri, config);
     }
 
-    private class MetaDataLockStatusWrapper {
+    class MetaDataLockStatusWrapper {
         private MWFileMetaData metaData;
         private LockStatus lockStatus;
 
@@ -271,13 +303,18 @@ public class MWNameNode {
         }
     }
 
-    private class LockStatus {
-        private String leaseId;
-        private Instant validUntil;
+    class LockStatus {
+        private volatile String leaseId;
+        private volatile Instant validUntil;
 
         public LockStatus() {
             generateLeaseId();
             refreshLease();
+        }
+
+        public LockStatus(String leaseId, long validUntil) {
+            this.leaseId = leaseId;
+            this.validUntil = Instant.ofEpochMilli(validUntil);
         }
 
         public String getLeaseId() {
