@@ -182,6 +182,7 @@ public class MWNameNodeJournal {
                         String leaseId = new String(journalDis.readNBytes(leaseIdLength));
                         long validUntil = journalDis.readLong();
                         MetaDataLockStatusWrapper mdlsWrapper = nameNode.new MetaDataLockStatusWrapper();
+                        mdlsWrapper.setMetaData(new MWFileMetaData(name));
                         mdlsWrapper.setLockStatus(nameNode.new LockStatus(leaseId, validUntil));
                         nameNode.files.put(name, mdlsWrapper);
                         break;
@@ -221,8 +222,8 @@ public class MWNameNodeJournal {
 
                         int fileSize = journalDis.readInt();
 
-                        MWFileMetaData metaData = new MWFileMetaData(fileName);
-                        metaData.increaseSize(fileSize);
+                        MWFileMetaData metaData = nameNode.files.get(fileName).getMetaData();
+                        metaData.setSize(fileSize);
 
                         int blockIdLength = journalDis.readInt();
                         String blockId = new String(journalDis.readNBytes(blockIdLength));

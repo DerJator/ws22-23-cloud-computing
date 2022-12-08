@@ -236,18 +236,18 @@ public class MWNameNode {
             return Response.status(Status.NOT_FOUND).build();
         if (!w.getLockStatus().isValid() || !w.getLockStatus().getLeaseId().equals(leaseId))
             return Response.status(Status.CONFLICT).build();
-        if ((blockId != "" || nodeHost != "" || nodePort != "")
-                && !(blockId != "" && nodeHost != "" && nodePort != "")) {
+        if ((!blockId.equals("") || !nodeHost.equals("") || !nodePort.equals(""))
+                && !(!blockId.equals("") && !nodeHost.equals("") && !nodePort.equals(""))) {
             return Response.status(Status.BAD_REQUEST).build();
         }
 
         MWFileMetaData metaData = w.getMetaData();
 
-        if (sizeInc != "") {
+        if (!sizeInc.equals("")) {
             metaData.increaseSize(Integer.parseInt(sizeInc));
         }
 
-        if (blockId != "" && nodeHost != "" && nodePort != "") {
+        if (!blockId.equals("") && !nodeHost.equals("") && !nodePort.equals("")) {
             metaData.appendDataBlock(blockId, nodeHost, Integer.parseInt(nodePort));
         }
 
