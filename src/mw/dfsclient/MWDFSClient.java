@@ -238,7 +238,7 @@ public class MWDFSClient {
 						block.getId(), block.getHosts().get(try_replica), block.getPorts().get(try_replica));
 				if (byteBlock != null) break;	// Found a useful replica
 			}
-
+			if (byteBlock == null) throw new MWWebServiceException("Unable to download the file.");
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;
