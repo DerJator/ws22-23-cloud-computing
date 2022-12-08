@@ -1,6 +1,7 @@
 package mw.dfsclient;
 
 import java.io.*;
+import java.net.ConnectException;
 import java.nio.file.Paths;
 import java.net.URI;
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import javax.print.attribute.standard.Media;
+import javax.ws.rs.ProcessingException;
 import javax.ws.rs.client.Client;
 import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.Entity;
@@ -22,6 +24,7 @@ public class MWDFSClient {
 	private final int BLOCK_SIZE = (int) Math.pow(2, 20);
 	private final WebTarget namenode;
 	public static final int DATAPORT = 38667;
+	String currentBlockID = "";
 
 	public MWDFSClient(String namenodeAddress) {
 		Client client = ClientBuilder.newClient();
@@ -48,18 +51,22 @@ public class MWDFSClient {
 			response.close();
 			checkHTTPStatus(response);
 		} catch(Exception e) {
-			e.printStackTrace();
+			throw new MWWebServiceException(e.getCause());
 		}
 	}
 
 	private byte[] downloadBlock(String blockId, String hostAddress, int port) throws MWWebServiceException {
 		byte[] block = null;
 		WebTarget datanode = getDatanode(hostAddress, port);
-		Response response = datanode.path(blockId).request().get();
-		if(checkHTTPStatus(response)){
-			block = response.readEntity(byte[].class);
+		try {
+			Response response = datanode.path(blockId).request().get();
+			if(checkHTTPStatus(response)){
+				block = response.readEntity(byte[].class);
+			}
+			response.close();
+		} catch (ProcessingException pe) {
+			System.out.println("Data node not reachable. Try to use next node...");
 		}
-		response.close();
 		return block;
 	}
 
@@ -70,6 +77,7 @@ public class MWDFSClient {
 				return true;
 			}
 			case 400 -> System.out.println("Bad Request - Invalid name");
+			case 401 -> System.out.println("Bad Request - Number of replica too high");
 			case 404 -> System.out.println("No File Found");
 			case 409 -> System.out.println("This file is currently locked, try again.");
 			case 413 -> System.out.println("Request Entity Too Large - Block exceeds block size of 2^20 bytes");
@@ -95,6 +103,13 @@ public class MWDFSClient {
 	}
 
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
+		// Check if there are enough data nodes for given  number of replicas
+		Response replicationResponse = namenode.path("replication").path(String.valueOf(replicas)).request().get();
+		replicationResponse.close();
+		if(!checkHTTPStatus(replicationResponse)) {
+			return;
+		}
+
 		// Load file from path
 		String filename = Paths.get(path).getFileName().toString();
 		byte[] byteFile = null;
@@ -107,15 +122,11 @@ public class MWDFSClient {
 			return;
 		}
 
-		// Determine number of blocks and rest, initialize loop variables
-		int nBlocks = byteFile.length / BLOCK_SIZE,
-				restBlockSize = byteFile.length % BLOCK_SIZE,
-				startIndex = 0;
 		byte[] arraySlice = null;
 		Response allocationResponse = null;
 		MWBlockAddressWrapper addressWrapper = null;
 
-		//Try to get lease
+		// Try to get lease
 		Response leaseResponse = namenode.path(filename).path("lock").request().post(Entity.text(""));
 		if(!checkHTTPStatus(leaseResponse)) {
 			return;
@@ -141,35 +152,70 @@ public class MWDFSClient {
 		Thread leaseHolder = new Thread(runnable);
 		leaseHolder.start();
 
+		// Determine number of blocks and rest, initialize loop variables
+		int nBlocks = byteFile.length / BLOCK_SIZE,
+				restBlockSize = byteFile.length % BLOCK_SIZE,
+				startIndex, currentBlockSize,
+				port = DATAPORT;
 		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
 		for(int i = 0; i <= nBlocks; i++) {
+			// Slice part of file into block
 			startIndex = i * BLOCK_SIZE;
 			if(i == nBlocks) {
-				if(restBlockSize > 0) {
-					arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + restBlockSize);
-				} else {
+				if(restBlockSize > 0)
+					currentBlockSize = restBlockSize;
+				else
 					break;
-				}
 			} else {
-				arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + BLOCK_SIZE);
+				currentBlockSize = BLOCK_SIZE;
 			}
-			allocationResponse = namenode.path(String.format("%s/alloc", filename))
-					.request()
-					.post(Entity.text(""));
-			addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
-			allocationResponse.close();
-			if(checkHTTPStatus(allocationResponse)) {
-				uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, DATAPORT);
-			} else {
-				System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
+			arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + currentBlockSize);
+			// Allocate block ID and upload block
+
+			for (int repIdx = 0; repIdx < replicas; repIdx++) {
+				allocationResponse = namenode.path(String.format("%s/alloc", filename))
+						.request()
+						.post(Entity.text(""));
+				addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
+				allocationResponse.close();
+				if (repIdx == 0) {
+					currentBlockID = addressWrapper.blockID;
+				}
+				if (checkHTTPStatus(allocationResponse)) {
+					try {
+						// TODO: Determine port dynamically
+						uploadBlock(arraySlice, currentBlockID, addressWrapper.datanodeAddress, port);
+					} catch (MWWebServiceException e) {
+						e.printStackTrace();
+						System.out.printf("Upload of block no %d failed.", i);
+					}
+				} else {
+					System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
+				}
+
+				//TODO: update file meta data in name node
+				Response metadataResponse = namenode.path(filename).path("commit")
+						.queryParam("lease-id", leaseID)
+						.queryParam("size-inc", currentBlockSize)
+						.queryParam("append-block", currentBlockID)
+						.queryParam("block-node-host", addressWrapper.datanodeAddress)
+						.queryParam("block-node-port", port)
+						.request().post(Entity.text(""));
+				if (!checkHTTPStatus(metadataResponse)) {
+					System.out.println("Update of file meta data failed. Stop upload.");
+					return;
+				}
+				metadataResponse.close();
 			}
 		}
 		leaseHolder.interrupt();
-		//TODO: update file meta data in name node
+
+		// Unlock file
 		leaseResponse = namenode.path(filename).path("unlock")
 				.queryParam("lease-id", leaseID)
 				.request().post(Entity.text(""));
-		checkHTTPStatus(leaseResponse);
+		if(checkHTTPStatus(leaseResponse))
+			System.out.printf("Successfully uploaded file '%s'%n.", path);
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
@@ -181,11 +227,18 @@ public class MWDFSClient {
 
 		// Iterate through blocks and download each to assemble the file
 		MWFileMetaData fileMetaData = response.readEntity(MWFileMetaData.class);
-		List<MWFileMetaData.DataBlock> blockList = fileMetaData.getDataBlocks();
+		List<DataBlock> blockList = fileMetaData.getDataBlocks();
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
-		for(MWFileMetaData.DataBlock block : blockList) {
-			byte[] byteBlock = downloadBlock(block.getId(), block.getHost(), block.getPort());
+		for(DataBlock block : blockList) {
+			// Consider other replicas if byteBlock remains null
+			byte[] byteBlock = null;
+			for (int try_replica = 0; try_replica < block.getHosts().size(); try_replica++) {
+				byteBlock = downloadBlock(
+						block.getId(), block.getHosts().get(try_replica), block.getPorts().get(try_replica));
+				if (byteBlock != null) break;	// Found a useful replica
+			}
+			if (byteBlock == null) throw new MWWebServiceException("Unable to download the file.");
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;
@@ -194,9 +247,11 @@ public class MWDFSClient {
 
 		// Save file in specified path
 		try {
-			FileOutputStream fos = new FileOutputStream(path);
+			new File("dfs-download").mkdirs();
+			FileOutputStream fos = new FileOutputStream("dfs-download/" + path);
 			DataOutputStream dos = new DataOutputStream(new BufferedOutputStream(fos));
 			dos.write(assembledFile);
+			System.out.printf("Successfully downloaded '%s' into 'dfs-download/%s'%n", path, path);
 		} catch(IOException e) {
 			e.printStackTrace();
 			System.out.printf("Could not save the file under '%s'%n", path);

@@ -16,13 +16,13 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 all: $(CLASS_FILES)
 
 run-dfs-client: $(DIR_OUT)/mw/dfsclient/MWDFSClient.class
-	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient http://[::]/60998
+	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient $(ARGS)
 
 run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
-	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode
+	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode $(ARGS)
 
 run-data-node:
-	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode
+	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode $(ARGS)
 
 #run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
 #	java -classpath $(CLASSPATH) mw.hybridcloud.MWCloudController
