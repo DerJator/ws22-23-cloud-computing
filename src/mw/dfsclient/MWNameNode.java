@@ -63,10 +63,11 @@ public class MWNameNode {
         rwLock = new ReentrantReadWriteLock();
         rLock = rwLock.readLock();
         wLock = rwLock.writeLock();
-        this.journal = new MWNameNodeJournal("", this);
+        this.journal = new MWNameNodeJournal("journal", this);
         try {
-            journal.loadJournal();
+            this.journal.loadJournal();
         } catch (IOException e) {
+            // TODO Auto-generated catch block
             e.printStackTrace();
         }
     }

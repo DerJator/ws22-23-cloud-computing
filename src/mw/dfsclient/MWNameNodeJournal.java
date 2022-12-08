@@ -33,14 +33,15 @@ public class MWNameNodeJournal {
         stateFilename = fileName + ".state";
         journalFilename = fileName + ".journal";
 
-        stateFos = new FileOutputStream(stateFilename);
-        stateDos = new DataOutputStream(new BufferedOutputStream(stateFos));
-
-        journalFos = new FileOutputStream(journalFilename);
-        journalDos = new DataOutputStream(new BufferedOutputStream(stateFos));
-
         this.nameNode = nameNode;
         this.journalSize = 0;
+
+        stateFos = new FileOutputStream(stateFilename, true);
+        stateDos = new DataOutputStream(new BufferedOutputStream(stateFos));
+
+        journalFos = new FileOutputStream(journalFilename, true);
+        journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
+
     }
 
     public enum JournalEntryType {
@@ -134,9 +135,13 @@ public class MWNameNodeJournal {
                     break;
             }
 
+            journalDos.flush();
+            journalFos.getChannel().force(true);
+
             ++journalSize;
             if (journalSize >= MAX_SIZE) {
                 saveState();
+                journalSize = 0;
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -147,7 +152,7 @@ public class MWNameNodeJournal {
 
     public synchronized void loadJournal() throws IOException {
         File stateFile = new File(stateFilename);
-        if (stateFile.exists()) {
+        if (stateFile.exists() && stateFile.length() > 0) {
             FileInputStream stateFis = new FileInputStream(stateFile);
             DataInputStream stateDis = new DataInputStream(new BufferedInputStream(stateFis));
             loadState(stateDis);
@@ -155,84 +160,85 @@ public class MWNameNodeJournal {
         }
 
         File journalFile = new File(journalFilename);
-        if (journalFile.exists()) {
+        if (journalFile.exists() && journalFile.length() > 0) {
             FileInputStream journalFis = new FileInputStream(journalFile);
             DataInputStream journalDis = new DataInputStream(new BufferedInputStream(journalFis));
 
-            switch (JournalEntryType.getById(journalDis.readInt())) {
-                case CreateFile: {
-                    int nameLength = journalDis.readInt();
-                    String name = new String(journalDis.readNBytes(nameLength));
-                    int leaseIdLength = journalDis.readInt();
-                    String leaseId = new String(journalDis.readNBytes(leaseIdLength));
-                    long validUntil = journalDis.readLong();
-                    MetaDataLockStatusWrapper mdlsWrapper = nameNode.new MetaDataLockStatusWrapper();
-                    mdlsWrapper.setLockStatus(nameNode.new LockStatus(leaseId, validUntil));
-                    nameNode.files.put(name, mdlsWrapper);
-                    break;
-                }
-                case DeleteFile: {
-                    int nameLength = journalDis.readInt();
-                    String name = new String(journalDis.readNBytes(nameLength));
-                    nameNode.files.remove(name);
-                    break;
-                }
-                case LockFile: {
-                    int nameLength = journalDis.readInt();
-                    String name = new String(journalDis.readNBytes(nameLength));
-                    int leaseIdLength = journalDis.readInt();
-                    String leaseId = new String(journalDis.readNBytes(leaseIdLength));
-                    long validUntil = journalDis.readLong();
-                    MetaDataLockStatusWrapper mdlsWrapper = nameNode.files.get(name);
-                    mdlsWrapper.setLockStatus(nameNode.new LockStatus(leaseId, validUntil));
-                    break;
-                }
-                case UnlockFile: {
-                    int nameLength = journalDis.readInt();
-                    String name = new String(journalDis.readNBytes(nameLength));
-                    nameNode.files.get(name).getLockStatus().invalidate();
-                    break;
-                }
-                case AllocBlock: {
-                    int blockIdLength = journalDis.readInt();
-                    String blockId = new String(journalDis.readNBytes(blockIdLength));
-                    nameNode.allocatedBlockIds.put(blockId, MWNameNode.UNASSIGNED);
-                    break;
-                }
-                case UpdateMetaData: {
+            while (journalDis.available() > 0) {
+                switch (JournalEntryType.getById(journalDis.readInt())) {
+                    case CreateFile: {
+                        int nameLength = journalDis.readInt();
+                        String name = new String(journalDis.readNBytes(nameLength));
+                        int leaseIdLength = journalDis.readInt();
+                        String leaseId = new String(journalDis.readNBytes(leaseIdLength));
+                        long validUntil = journalDis.readLong();
+                        MetaDataLockStatusWrapper mdlsWrapper = nameNode.new MetaDataLockStatusWrapper();
+                        mdlsWrapper.setLockStatus(nameNode.new LockStatus(leaseId, validUntil));
+                        nameNode.files.put(name, mdlsWrapper);
+                        break;
+                    }
+                    case DeleteFile: {
+                        int nameLength = journalDis.readInt();
+                        String name = new String(journalDis.readNBytes(nameLength));
+                        nameNode.files.remove(name);
+                        break;
+                    }
+                    case LockFile: {
+                        int nameLength = journalDis.readInt();
+                        String name = new String(journalDis.readNBytes(nameLength));
+                        int leaseIdLength = journalDis.readInt();
+                        String leaseId = new String(journalDis.readNBytes(leaseIdLength));
+                        long validUntil = journalDis.readLong();
+                        MetaDataLockStatusWrapper mdlsWrapper = nameNode.files.get(name);
+                        mdlsWrapper.setLockStatus(nameNode.new LockStatus(leaseId, validUntil));
+                        break;
+                    }
+                    case UnlockFile: {
+                        int nameLength = journalDis.readInt();
+                        String name = new String(journalDis.readNBytes(nameLength));
+                        nameNode.files.get(name).getLockStatus().invalidate();
+                        break;
+                    }
+                    case AllocBlock: {
+                        int blockIdLength = journalDis.readInt();
+                        String blockId = new String(journalDis.readNBytes(blockIdLength));
+                        nameNode.allocatedBlockIds.put(blockId, MWNameNode.UNASSIGNED);
+                        break;
+                    }
+                    case UpdateMetaData: {
 
-                    int fileNameLength = journalDis.readInt();
-                    String fileName = new String(journalDis.readNBytes(fileNameLength));
+                        int fileNameLength = journalDis.readInt();
+                        String fileName = new String(journalDis.readNBytes(fileNameLength));
 
-                    MetaDataLockStatusWrapper file = nameNode.files.get(fileName);
+                        int fileSize = journalDis.readInt();
 
-                    int fileSize = journalDis.readInt();
+                        MWFileMetaData metaData = new MWFileMetaData(fileName);
+                        metaData.increaseSize(fileSize);
 
-                    MWFileMetaData metaData = new MWFileMetaData(fileName);
-                    metaData.increaseSize(fileSize);
+                        int blockIdLength = journalDis.readInt();
+                        String blockId = new String(journalDis.readNBytes(blockIdLength));
+                        int hostLength = journalDis.readInt();
+                        String host = new String(journalDis.readNBytes(hostLength));
+                        int port = journalDis.readInt();
 
-                    int blockIdLength = journalDis.readInt();
-                    String blockId = new String(journalDis.readNBytes(blockIdLength));
-                    int hostLength = journalDis.readInt();
-                    String host = new String(journalDis.readNBytes(hostLength));
-                    int port = journalDis.readInt();
+                        metaData.appendDataBlock(blockId, host, port);
+                        break;
+                    }
+                    case RefreshLock: {
+                        int fileNameLength = journalDis.readInt();
+                        String fileName = new String(journalDis.readNBytes(fileNameLength));
+                        long validUntil = journalDis.readLong();
 
-                    metaData.appendDataBlock(blockId, host, port);
-                    break;
+                        LockStatus oldLockStatus = nameNode.files.get(fileName).getLockStatus();
+                        nameNode.files.get(fileName)
+                                .setLockStatus(nameNode.new LockStatus(oldLockStatus.getLeaseId(), validUntil));
+                        break;
+                    }
+                    default:
+                        journalDis.close();
+                        throw new RuntimeException();
                 }
-                case RefreshLock: {
-                    int fileNameLength = journalDis.readInt();
-                    String fileName = new String(journalDis.readNBytes(fileNameLength));
-                    long validUntil = journalDis.readLong();
-
-                    LockStatus oldLockStatus = nameNode.files.get(fileName).getLockStatus();
-                    nameNode.files.get(fileName)
-                            .setLockStatus(nameNode.new LockStatus(oldLockStatus.getLeaseId(), validUntil));
-                    break;
-                }
-                default:
-                    journalDis.close();
-                    throw new RuntimeException();
+                ++journalSize;
             }
             journalDis.close();
         }
@@ -267,7 +273,6 @@ public class MWNameNodeJournal {
             journalFos = new FileOutputStream(journalFilename);
             journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
         }
-        journalSize = 0;
 
         // save nameNode.files
         stateDos.writeInt(nameNode.files.size());
