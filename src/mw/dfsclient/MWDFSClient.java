@@ -22,6 +22,7 @@ public class MWDFSClient {
 	private final int BLOCK_SIZE = (int) Math.pow(2, 20);
 	private final WebTarget namenode;
 	public static final int DATAPORT = 38667;
+	String currentBlockID = "";
 
 	public MWDFSClient(String namenodeAddress) {
 		Client client = ClientBuilder.newClient();
@@ -96,11 +97,12 @@ public class MWDFSClient {
 	}
 
 	private void uploadFile(String path, int replicas) throws MWWebServiceException {
+		// Check if there are enough data nodes for given  number of replicas
 		Response replicationResponse = namenode.path("replication").path(String.valueOf(replicas)).request().get();
+		replicationResponse.close();
 		if(!checkHTTPStatus(replicationResponse)) {
 			return;
 		}
-		replicationResponse.close();
 
 		// Load file from path
 		String filename = Paths.get(path).getFileName().toString();
@@ -163,16 +165,21 @@ public class MWDFSClient {
 			}
 			arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + currentBlockSize);
 			// Allocate block ID and upload block
+
 			for (int repIdx = 0; repIdx < replicas; repIdx++) {
 				allocationResponse = namenode.path(String.format("%s/alloc", filename))
 						.request()
 						.post(Entity.text(""));
 				addressWrapper = allocationResponse.readEntity(MWBlockAddressWrapper.class);
 				allocationResponse.close();
+				if (repIdx == 0) {
+					currentBlockID = addressWrapper.blockID;
+				}
+				System.out.println(currentBlockID);
 				if (checkHTTPStatus(allocationResponse)) {
 					try {
 						// TODO: Determine port dynamically
-						uploadBlock(arraySlice, addressWrapper.blockID, addressWrapper.datanodeAddress, port);
+						uploadBlock(arraySlice, currentBlockID, addressWrapper.datanodeAddress, port);
 					} catch (MWWebServiceException e) {
 						e.printStackTrace();
 						System.out.printf("Upload of block no %d failed.", i);
@@ -185,7 +192,7 @@ public class MWDFSClient {
 				Response metadataResponse = namenode.path(filename).path("commit")
 						.queryParam("lease-id", leaseID)
 						.queryParam("size-inc", currentBlockSize)
-						.queryParam("append-block", addressWrapper.blockID)
+						.queryParam("append-block", currentBlockID)
 						.queryParam("block-node-host", addressWrapper.datanodeAddress)
 						.queryParam("block-node-port", port)
 						.request().post(Entity.text(""));
@@ -219,7 +226,8 @@ public class MWDFSClient {
 		byte[] assembledFile = new byte[fileMetaData.getSize()];
 		int i = 0;
 		for(DataBlock block : blockList) {
-			byte[] byteBlock = downloadBlock(block.getId(), block.getHost(), block.getPort());
+			// TODO: Do also consider other hosts if sth breaks
+			byte[] byteBlock = downloadBlock(block.getId(), block.getHosts().get(0), block.getPorts().get(0));
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;

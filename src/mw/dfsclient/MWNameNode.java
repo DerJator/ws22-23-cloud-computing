@@ -98,11 +98,10 @@ public class MWNameNode {
     public Response stat(@PathParam("fileName") String fileName) {
         rLock.lock();
         MetaDataLockStatusWrapper w = files.get(fileName);
+        rLock.unlock();
         if (w == null) {
-            rLock.unlock();
             return Response.status(Status.NOT_FOUND).build();
         } else {
-            rLock.unlock();
             return Response.ok(w.getMetaData()).build();
         }
     }

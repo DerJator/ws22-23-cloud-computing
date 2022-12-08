@@ -1,18 +1,21 @@
 package mw.dfsclient;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class DataBlock {
     private String id;
-    private String host;
-    private int port;
+    private List<String> hosts;
+    private List<Integer> ports;
 
     public DataBlock() {
 
     }
 
-    public DataBlock(String id, String host, int port) {
+    public DataBlock(String id, List<String> hosts, List<Integer> ports) {
         this.id = id;
-        this.host = host;
-        this.port = port;
+        this.hosts = hosts;
+        this.ports = ports;
     }
 
     public String getId() {
@@ -23,20 +26,20 @@ public class DataBlock {
         this.id = id;
     }
 
-    public String getHost() {
-        return host;
+    public List<String> getHosts() {
+        return hosts;
     }
 
-    public void setHost(String host) {
-        this.host = host;
+    public void setHosts(List<String> hosts) {
+        this.hosts = hosts;
     }
 
-    public int getPort() {
-        return port;
+    public List<Integer> getPorts() {
+        return ports;
     }
 
-    public void setPort(int port) {
-        this.port = port;
+    public void setPorts(List<Integer> ports) {
+        this.ports = ports;
     }
 }
 

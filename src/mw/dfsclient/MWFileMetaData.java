@@ -1,8 +1,6 @@
 package mw.dfsclient;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 public class MWFileMetaData {
     private String name;
@@ -42,7 +40,22 @@ public class MWFileMetaData {
     }
 
     public void appendDataBlock(String id, String host, int port) {
-        this.dataBlocks.add(new DataBlock(id, host, port));
+        for (DataBlock dataBlock : this.dataBlocks) {
+            if (Objects.equals(dataBlock.getId(), id)) {
+                ArrayList<String> newHosts = new ArrayList<>(dataBlock.getHosts());
+                newHosts.add(host);
+                dataBlock.setHosts(newHosts);
+
+                ArrayList<Integer> newPorts = new ArrayList<>(dataBlock.getPorts());
+                System.out.println(newPorts);
+                newPorts.add(port);
+                System.out.println(port);
+                dataBlock.setPorts(newPorts);
+                return;
+            }
+        }
+        this.dataBlocks.add(new DataBlock(id, new ArrayList<>(Collections.singletonList(host)),
+                new ArrayList<>(Collections.singletonList(port))));
     }
 
     public void increaseSize(int i) {
