@@ -87,6 +87,31 @@ public class MWDFSClient {
 		return false;
 	}
 
+	// Function to lock or unlock a file and give error message, returns "ERROR" if lease action fails
+	private String editFileLease(String filename, String action, String leaseID) {
+		String returnVal = "ERROR";
+		if(!(action.equals("lock") || action.equals("unlock"))) {
+			System.out.println("This action is not defined for a file lock.");
+			return returnVal;
+		}
+		WebTarget target = namenode.path(filename).path(action);
+		if(!leaseID.equals(""))
+			target = target.queryParam("lease-id", leaseID);
+		Response response = target.request().post(Entity.text(""));
+		boolean responseOk = checkHTTPStatus(response);
+		if(responseOk && action.equals("lock")) {
+			returnVal = response.readEntity(String.class);
+		} else if(responseOk){
+			returnVal = "EMPTY";
+		} else {
+			System.out.println("Lease action was not successful.");
+		}
+		response.close();
+
+		return returnVal;
+	}
+
+
 
 	// ###########################
 	// # COMMAND IMPLEMENTATIONS #
@@ -127,26 +152,23 @@ public class MWDFSClient {
 		MWBlockAddressWrapper addressWrapper = null;
 
 		// Try to get lease
-		Response leaseResponse = namenode.path(filename).path("lock").request().post(Entity.text(""));
-		if(!checkHTTPStatus(leaseResponse)) {
+		final String leaseID = editFileLease(filename, "lock", "");
+		if(leaseID.equals("ERROR"))
 			return;
-		}
-		String leaseID = leaseResponse.readEntity(String.class);
-		leaseResponse.close();
 
 		// Create Thread that sends request to renew lease after 90% of the lease duration
 		Runnable runnable = () ->
 		{
 			while(!Thread.currentThread().isInterrupted()) {
+				if(editFileLease(filename, "lock", leaseID).equals("ERROR")) {
+					System.out.println("Renewing lease has failed.");
+					break;
+				}
 				try {
 					Thread.sleep((long) (0.9 * MWNameNode.LEASE_DURATION * 1000));
 				} catch (InterruptedException e) {
-					//System.out.printf("Thread %s was terminated.%n", Thread.currentThread().toString());
+					Thread.currentThread().interrupt();
 				}
-				namenode.path(String.format("%s/lock", filename))
-						.queryParam("lease-id", leaseID)
-						.request()
-						.post(Entity.text(""));
 			}
 		};
 		Thread leaseHolder = new Thread(runnable);
@@ -157,6 +179,8 @@ public class MWDFSClient {
 				restBlockSize = byteFile.length % BLOCK_SIZE,
 				startIndex, currentBlockSize,
 				port = DATAPORT;
+		boolean fileUploaded = true, oneBlockUploaded;
+
 		// Iterate through blocks, allocate a block ID and upload block to allocated datanode, special case for rest
 		for(int i = 0; i <= nBlocks; i++) {
 			// Slice part of file into block
@@ -170,8 +194,9 @@ public class MWDFSClient {
 				currentBlockSize = BLOCK_SIZE;
 			}
 			arraySlice = Arrays.copyOfRange(byteFile, startIndex, startIndex + currentBlockSize);
-			// Allocate block ID and upload block
 
+			// Allocate block ID and upload block
+			oneBlockUploaded = false;
 			for (int repIdx = 0; repIdx < replicas; repIdx++) {
 				allocationResponse = namenode.path(String.format("%s/alloc", filename))
 						.request()
@@ -183,8 +208,8 @@ public class MWDFSClient {
 				}
 				if (checkHTTPStatus(allocationResponse)) {
 					try {
-						// TODO: Determine port dynamically
 						uploadBlock(arraySlice, currentBlockID, addressWrapper.datanodeAddress, port);
+						oneBlockUploaded = true;
 					} catch (MWWebServiceException e) {
 						e.printStackTrace();
 						System.out.printf("Upload of block no %d failed.", i);
@@ -193,7 +218,6 @@ public class MWDFSClient {
 					System.out.printf("Block no %d could not be allocated. HTTP error %d%n", i, allocationResponse.getStatus());
 				}
 
-				//TODO: update file meta data in name node
 				Response metadataResponse = namenode.path(filename).path("commit")
 						.queryParam("lease-id", leaseID)
 						.queryParam("append-block", currentBlockID)
@@ -206,12 +230,15 @@ public class MWDFSClient {
 				}
 				metadataResponse.close();
 			}
+			if(!oneBlockUploaded)
+				fileUploaded = false;
 			Response metadataResponse = namenode.path(filename).path("commit")
 					.queryParam("lease-id", leaseID)
 					.queryParam("size-inc", currentBlockSize)
 					.request().post(Entity.text(""));
 			if (!checkHTTPStatus(metadataResponse)) {
 				System.out.println("Update of file meta data failed. Stop upload.");
+				leaseHolder.interrupt();
 				return;
 			}
 			metadataResponse.close();
@@ -219,15 +246,13 @@ public class MWDFSClient {
 		leaseHolder.interrupt();
 
 		// Unlock file
-		leaseResponse = namenode.path(filename).path("unlock")
-				.queryParam("lease-id", leaseID)
-				.request().post(Entity.text(""));
-		if(checkHTTPStatus(leaseResponse))
-			System.out.printf("Successfully uploaded file '%s'%n.", path);
+		if(editFileLease(filename, "unlock", leaseID).equals("ERROR"))
+			return;
+		if(fileUploaded)
+			System.out.printf("Successfully uploaded file '%s'.%n", path);
 	}
 
 	private void downloadFile(String path) throws MWWebServiceException {
-		List<byte[]> fileBlocks = new ArrayList<>();
 		// Get metadata
 		Response response = namenode.path(path).request().get();
 		if(!checkHTTPStatus(response))
@@ -254,7 +279,6 @@ public class MWDFSClient {
 				i++;
 			}
 		}
-
 		// Save file in specified path
 		try {
 			new File("dfs-download").mkdirs();
