@@ -31,6 +31,7 @@ import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.glassfish.jersey.server.ResourceConfig;
 
 import mw.dfsclient.MWNameNodeJournal.JournalEntryType;
+import mw.path.MWErrorHandler;
 
 @Singleton
 @Path("namenode")
@@ -245,13 +246,14 @@ public class MWNameNode {
 
         if (!sizeInc.equals("")) {
             metaData.increaseSize(Integer.parseInt(sizeInc));
+            journal.writeJournal(w, null, JournalEntryType.UpdateMetaDataSize);
         }
 
         if (!blockId.equals("") && !nodeHost.equals("") && !nodePort.equals("")) {
             metaData.appendDataBlock(blockId, nodeHost, Integer.parseInt(nodePort));
+            journal.writeJournal(w, blockId, JournalEntryType.UpdateMetaDataBlock);
         }
 
-        journal.writeJournal(w, blockId, JournalEntryType.UpdateMetaData);
         return Response.ok().build();
     }
 
@@ -285,6 +287,7 @@ public class MWNameNode {
 
         URI uri = UriBuilder.fromUri("http://[::]/").port(PORT).build();
         ResourceConfig config = new ResourceConfig(MWNameNode.class);
+        // config.register(MWErrorHandler.class);
         GrizzlyHttpServerFactory.createHttpServer(uri, config);
     }
 

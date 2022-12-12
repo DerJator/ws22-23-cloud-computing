@@ -25,7 +25,7 @@ public class MWNameNodeJournal {
     private MWNameNode nameNode;
 
     private int journalSize;
-    private static final int MAX_SIZE = 100;
+    private static final int MAX_SIZE = 20;
 
     String stateFilename;
     String journalFilename;
@@ -51,8 +51,9 @@ public class MWNameNodeJournal {
         LockFile(2),
         UnlockFile(3),
         AllocBlock(4),
-        UpdateMetaData(5),
-        RefreshLock(6);
+        UpdateMetaDataBlock(5),
+        UpdateMetaDataSize(6),
+        RefreshLock(7);
 
         private JournalEntryType(int id) {
             this.id = id;
@@ -73,10 +74,13 @@ public class MWNameNodeJournal {
                 case 4:
                     return AllocBlock;
                 case 5:
-                    return UpdateMetaData;
+                    return UpdateMetaDataBlock;
                 case 6:
+                    return UpdateMetaDataSize;
+                case 7:
                     return RefreshLock;
                 default:
+                    System.out.println("JournalEntryType: " + id);
                     return null;
             }
         }
@@ -119,10 +123,9 @@ public class MWNameNodeJournal {
                     journalDos.writeInt(blockId.length());
                     journalDos.write(blockId.getBytes());
                     break;
-                case UpdateMetaData:
+                case UpdateMetaDataBlock:
                     journalDos.writeInt(mdlsWrapper.getMetaData().getName().getBytes().length);
                     journalDos.write(mdlsWrapper.getMetaData().getName().getBytes());
-                    journalDos.writeInt(mdlsWrapper.getMetaData().getSize());
                     journalDos.writeInt(blockId.length());
                     journalDos.write(blockId.getBytes());
                     for (DataBlock block : mdlsWrapper.getMetaData().getDataBlocks()) {
@@ -130,7 +133,7 @@ public class MWNameNodeJournal {
                             List<String> hosts = block.getHosts();
                             List<Integer> ports = block.getPorts();
                             journalDos.writeInt(hosts.size());
-                            for (int i = 0; i < block.getHosts().size(); ++i) {
+                            for (int i = 0; i < hosts.size(); ++i) {
                                 String host = hosts.get(i);
                                 int port = ports.get(i);
 
@@ -141,6 +144,11 @@ public class MWNameNodeJournal {
                             break;
                         }
                     }
+                    break;
+                case UpdateMetaDataSize:
+                    journalDos.writeInt(mdlsWrapper.getMetaData().getName().getBytes().length);
+                    journalDos.write(mdlsWrapper.getMetaData().getName().getBytes());
+                    journalDos.writeInt(mdlsWrapper.getMetaData().getSize());
                     break;
             }
 
@@ -215,26 +223,33 @@ public class MWNameNodeJournal {
                         nameNode.allocatedBlockIds.put(blockId, MWNameNode.UNASSIGNED);
                         break;
                     }
-                    case UpdateMetaData: {
+                    case UpdateMetaDataBlock: {
 
                         int fileNameLength = journalDis.readInt();
                         String fileName = new String(journalDis.readNBytes(fileNameLength));
 
-                        int fileSize = journalDis.readInt();
-
                         MWFileMetaData metaData = nameNode.files.get(fileName).getMetaData();
-                        metaData.setSize(fileSize);
 
                         int blockIdLength = journalDis.readInt();
                         String blockId = new String(journalDis.readNBytes(blockIdLength));
-                        int numBlocks = journalDis.readInt();
-                        for (int i = 0; i < numBlocks; ++i) {
+                        int hostsSize = journalDis.readInt();
+                        for (int i = 0; i < hostsSize; ++i) {
                             int hostLength = journalDis.readInt();
                             String host = new String(journalDis.readNBytes(hostLength));
                             int port = journalDis.readInt();
 
                             metaData.appendDataBlock(blockId, host, port);
                         }
+
+                        break;
+                    }
+                    case UpdateMetaDataSize: {
+                        int fileNameLength = journalDis.readInt();
+                        String fileName = new String(journalDis.readNBytes(fileNameLength));
+                        int fileSize = journalDis.readInt();
+
+                        MWFileMetaData metaData = nameNode.files.get(fileName).getMetaData();
+                        metaData.setSize(fileSize);
 
                         break;
                     }
@@ -262,6 +277,19 @@ public class MWNameNodeJournal {
     private void saveState() throws IOException {
         // nameNode.rLock.lock();
 
+        journalDos.close();
+        // delete .bak journal file
+        File oldJournalfile = new File(journalFilename + ".bak");
+        if (oldJournalfile.exists())
+            oldJournalfile.delete();
+        // rename journal file to .bak and open new Streams for new journal file
+        File journalfile = new File(journalFilename);
+        if (journalfile.exists()) {
+            journalfile.renameTo(oldJournalfile);
+        }
+        journalFos = new FileOutputStream(journalFilename);
+        journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
+
         stateDos.close();
         // delete .bak state file
         File oldStatefile = new File(stateFilename + ".bak");
@@ -274,19 +302,6 @@ public class MWNameNodeJournal {
         }
         stateFos = new FileOutputStream(statefile);
         stateDos = new DataOutputStream(new BufferedOutputStream(stateFos));
-
-        journalDos.close();
-        // delete .bak journal file
-        File oldJournalfile = new File(journalFilename + "bak");
-        if (oldJournalfile.exists())
-            oldJournalfile.delete();
-        // rename journal file to .bak and open new Streams for new journal file
-        File journalfile = new File(journalFilename);
-        if (journalfile.exists()) {
-            journalfile.renameTo(oldJournalfile);
-        }
-        journalFos = new FileOutputStream(journalFilename);
-        journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
 
         // save nameNode.files
         stateDos.writeInt(nameNode.files.size());
