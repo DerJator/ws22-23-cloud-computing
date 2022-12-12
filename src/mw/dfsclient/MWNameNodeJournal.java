@@ -271,9 +271,9 @@ public class MWNameNodeJournal {
         File statefile = new File(stateFilename);
         if (statefile.exists()) {
             statefile.renameTo(oldStatefile);
-            stateFos = new FileOutputStream(stateFilename);
-            stateDos = new DataOutputStream(new BufferedOutputStream(stateFos));
         }
+        stateFos = new FileOutputStream(statefile);
+        stateDos = new DataOutputStream(new BufferedOutputStream(stateFos));
 
         journalDos.close();
         // delete .bak journal file
@@ -284,9 +284,9 @@ public class MWNameNodeJournal {
         File journalfile = new File(journalFilename);
         if (journalfile.exists()) {
             journalfile.renameTo(oldJournalfile);
-            journalFos = new FileOutputStream(journalFilename);
-            journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
         }
+        journalFos = new FileOutputStream(journalFilename);
+        journalDos = new DataOutputStream(new BufferedOutputStream(journalFos));
 
         // save nameNode.files
         stateDos.writeInt(nameNode.files.size());
