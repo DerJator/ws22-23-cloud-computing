@@ -269,14 +269,17 @@ public class MWDFSClient {
 			// Consider other replicas if byteBlock remains null
 			byte[] byteBlock = null;
 			for (int try_replica = 0; try_replica < block.getHosts().size(); try_replica++) {
+				System.out.printf("Search for replica #%s", try_replica);
 				byteBlock = downloadBlock(
 						block.getId(), block.getHosts().get(try_replica), block.getPorts().get(try_replica));
 				if (byteBlock != null) break;	// Found a useful replica
 			}
 			if (byteBlock == null) throw new MWWebServiceException("Unable to download the file.");
+			System.out.println(byteBlock.length);
 			for(byte b : byteBlock) {
 				assembledFile[i] = b;
 				i++;
+				if (i == fileMetaData.getSize()) break;
 			}
 		}
 		// Save file in specified path
