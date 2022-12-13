@@ -156,7 +156,7 @@ public class MWNameNode {
                     wLock.unlock();
 
                     journal.writeJournal(oldEntry, null, JournalEntryType.RefreshLock);
-                    return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
+                    return Response.ok(oldEntry.getLockStatus().getLeaseId()).build();
                 } else {
                     // file is locked by other client
                     wLock.unlock();
@@ -168,7 +168,7 @@ public class MWNameNode {
                 wLock.unlock();
 
                 journal.writeJournal(oldEntry, null, JournalEntryType.LockFile);
-                return Response.ok(Entity.text(oldEntry.getLockStatus().getLeaseId())).build();
+                return Response.ok(oldEntry.getLockStatus().getLeaseId()).build();
             }
         }
     }
