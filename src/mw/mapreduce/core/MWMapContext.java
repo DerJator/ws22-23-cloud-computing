@@ -5,19 +5,20 @@ import mw.mapreduce.util.MWPair;
 
 import java.io.IOException;
 import java.util.Comparator;
+import java.util.Iterator;
 
-public class MWMapContext implements MWContext {
-    MWReader<MWPair> mwMapReader;
+public class MWMapContext implements MWContext<Iterator<String>> {
+    MWReader<MWPair<String, Iterator<String>>> mwMapReader;
     Comparator<String> comparator;
     boolean outputCompleted;
 
-    public MWMapContext(MWReader<MWPair> mwMapReader, Comparator<String> comparator) {
+    public MWMapContext(MWReader<MWPair<String, Iterator<String>>> mwMapReader, Comparator<String> comparator) {
         this.mwMapReader = mwMapReader;
         this.comparator = comparator;
         outputCompleted = false;
     }
     @Override
-    public MWReader<MWPair> getReader() {
+    public MWReader<MWPair<String, Iterator<String>>> getReader() {
         return mwMapReader;
     }
 
