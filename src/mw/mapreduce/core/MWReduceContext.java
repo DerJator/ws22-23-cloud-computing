@@ -1,21 +1,22 @@
 package mw.mapreduce.core;
 
 import mw.mapreduce.reader.MWReader;
+import mw.mapreduce.reader.MWReduceReader;
 import mw.mapreduce.util.MWPair;
 
 import java.io.IOException;
 
 public class MWReduceContext implements MWContext{
-    MWReader<MWPair> mwReduceReader;
+    MWReduceReader mwReduceReader;
     boolean outputCompleted;
 
-    public MWReduceContext(MWReader<MWPair> mwReduceReader) {
+    public MWReduceContext(MWReduceReader mwReduceReader) {
         this.mwReduceReader = mwReduceReader;
         outputCompleted = false;
     }
 
     @Override
-    public MWReader<MWPair> getReader() {
+    public MWReduceReader getReader() {
         return mwReduceReader;
     }
 
