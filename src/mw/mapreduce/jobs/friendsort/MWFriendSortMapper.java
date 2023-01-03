@@ -1,4 +1,4 @@
-package mw.mapreduce.jobs;
+package mw.mapreduce.jobs.friendsort;
 
 import mw.mapreduce.core.MWContext;
 import mw.mapreduce.core.MWMapper;

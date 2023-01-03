@@ -1,4 +1,4 @@
-package mw.mapreduce.jobs;
+package mw.mapreduce.jobs.friendsort;
 
 import java.util.Comparator;
 

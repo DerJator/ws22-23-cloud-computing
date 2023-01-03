@@ -7,7 +7,7 @@ import mw.mapreduce.util.MWPair;
 import java.io.IOException;
 import java.util.Iterator;
 
-public class MWReducer implements Runnable {
+public abstract class MWReducer implements Runnable {
     private MWReduceContext context;
 
     public MWReducer(){
@@ -45,4 +45,6 @@ public class MWReducer implements Runnable {
         context.outputComplete();
     }
 
+    // Key: ID, value: n of friends
+    protected abstract void map(String key, String value, MWContext<?> context) throws Exception;
 }
