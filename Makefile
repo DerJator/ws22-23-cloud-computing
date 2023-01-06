@@ -11,18 +11,21 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 
 ########################################
 
-.PHONY: all run-name-node run-data-node
+.PHONY: all
 
 all: $(CLASS_FILES)
 
-run-dfs-client: $(DIR_OUT)/mw/dfsclient/MWDFSClient.class
-	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient $(ARGS)
+run-mapreduce: $(DIR_OUT)/mw/mapreduce/MWMapReduce.class
+	java -classpath $(CLASSPATH) mw.mapreduce.MWMapReduce $(ARGS)
 
-run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
-	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode $(ARGS)
+# run-dfs-client: $(DIR_OUT)/mw/dfsclient/MWDFSClient.class
+#	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient $(ARGS)
 
-run-data-node:
-	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode $(ARGS)
+# run-name-node: $(DIR_OUT)/mw/dfsclient/MWNameNode.class
+#	java -classpath $(CLASSPATH) mw.dfsclient.MWNameNode $(ARGS)
+
+# run-data-node:
+#	java -classpath $(CLASSPATH):mwdatanode.jar mw.datanode.MWDataNode $(ARGS)
 
 #run-cloud-controller: $(DIR_OUT)/mw/hybridcloud/MWCloudController.class
 #	java -classpath $(CLASSPATH) mw.hybridcloud.MWCloudController

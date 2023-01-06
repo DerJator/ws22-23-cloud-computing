@@ -1,24 +1,30 @@
 package mw.mapreduce.core;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.stream.Collectors;
+
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.util.MWPair;
 
-import java.io.*;
-import java.util.*;
-import java.util.stream.Collectors;
-
-public class MWMapContext implements MWContext<Iterator<String>> {
-    MWReader<MWPair<String, Iterator<String>>> mwMapReader;
+public class MWMapContext implements MWContext<String> {
+    MWReader<MWPair<String, String>> mwMapReader;
     Comparator<String> comparator;
     boolean outputCompleted;
 
-    public MWMapContext(MWReader<MWPair<String, Iterator<String>>> mwMapReader, Comparator<String> comparator) {
+    public MWMapContext(String filename, MWReader<MWPair<String, String>> mwMapReader, Comparator<String> comparator) {
         this.mwMapReader = mwMapReader;
         this.comparator = comparator;
         outputCompleted = false;
     }
+
     @Override
-    public MWReader<MWPair<String, Iterator<String>>> getReader() {
+    public MWReader<MWPair<String, String>> getReader() {
         return mwMapReader;
     }
 
@@ -54,5 +60,14 @@ public class MWMapContext implements MWContext<Iterator<String>> {
     @Override
     public void outputComplete() throws IOException {
         outputCompleted = true;
+        // TODO partition pairs
+        /*
+         * jeder mapper bekommt seine eigene Partition pro reducer
+         * e.g. 4 Mapper->8 Partitionen bei 2 reducern
+         * reducer bekommt dann merge reader ueber die 4 Partitionen, die fuer ihn
+         * gedacht sind.
+         * werte muessen sortiert in partition geschrieben werden
+         * partitionId = (key.hash() & Integer.MAX_VALUE) % NUM_REDUCERS
+         */
     }
 }

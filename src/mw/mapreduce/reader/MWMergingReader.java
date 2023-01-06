@@ -55,7 +55,7 @@ public class MWMergingReader implements MWReader<MWPair<String, String>> {
         return retPair;
     }
 
-    private void close() throws IOException {
+    public void close() throws IOException {
         for (MWKeyValueReader reader : this.readers) {
             reader.close();
         }

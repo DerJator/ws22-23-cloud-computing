@@ -6,17 +6,18 @@ import mw.mapreduce.util.MWPair;
 
 import java.io.IOException;
 
-public class MWReduceContext implements MWContext{
-    MWReduceReader mwReduceReader;
+
+public class MWReduceContext implements MWContext<Iterable<String>> {
+    MWReader<MWPair<String, Iterable<String>>> mwReduceReader;
     boolean outputCompleted;
 
-    public MWReduceContext(MWReduceReader mwReduceReader) {
+    public MWReduceContext(MWReader<MWPair<String, Iterable<String>>> mwReduceReader) {
         this.mwReduceReader = mwReduceReader;
         outputCompleted = false;
     }
 
     @Override
-    public MWReduceReader getReader() {
+    public MWReader<MWPair<String, Iterable<String>>> getReader() {
         return mwReduceReader;
     }
 
