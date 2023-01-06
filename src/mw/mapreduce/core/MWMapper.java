@@ -1,11 +1,9 @@
 package mw.mapreduce.core;
 
-import mw.mapreduce.reader.MWReader;
-import mw.mapreduce.reader.MWReduceReader;
-import mw.mapreduce.util.MWPair;
-
-import java.io.IOException;
 import java.util.Iterator;
+
+import mw.mapreduce.reader.MWReader;
+import mw.mapreduce.util.MWPair;
 
 public class MWMapper implements Runnable {
 

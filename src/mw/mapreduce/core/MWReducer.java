@@ -1,11 +1,9 @@
 package mw.mapreduce.core;
 
-import mw.mapreduce.reader.MWReader;
+import java.util.Iterator;
+
 import mw.mapreduce.reader.MWReduceReader;
 import mw.mapreduce.util.MWPair;
-
-import java.io.IOException;
-import java.util.Iterator;
 
 public class MWReducer implements Runnable {
     private MWReduceContext context;
@@ -18,7 +16,7 @@ public class MWReducer implements Runnable {
     public void run() {
         MWReduceReader reader;
         if(context != null) {
-            reader = context.getReader();
+            reader = (MWReduceReader) context.getReader();
         } else {
             System.out.printf("Reducer %s has no context", Thread.currentThread().getName());
             return;

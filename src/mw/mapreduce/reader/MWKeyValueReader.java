@@ -7,9 +7,14 @@ import mw.mapreduce.util.MWSplitTextFileInput;
 
 public class MWKeyValueReader implements MWReader<MWPair<String, String>> {
     private MWSplitTextFileInput splitReader;
+    private long currentLine = 0;
 
     public MWKeyValueReader(String filepath) throws IOException {
         this.splitReader = new MWSplitTextFileInput(filepath);
+    }
+
+    public MWKeyValueReader(String filepath, long start_index, long length) throws IOException {
+        this.splitReader = new MWSplitTextFileInput(filepath, start_index, length);
     }
 
     @Override
@@ -18,11 +23,23 @@ public class MWKeyValueReader implements MWReader<MWPair<String, String>> {
         if (line == null)
             return null;
 
-        String[] kv = line.split("\t", 2);
-        if (kv.length != 2)
-            return null;
+        String key;
+        String value;
 
-        return new MWPair<>(kv[0], kv[1]);
+        String[] kv = line.split("\t", 2);
+        if (kv.length == 1) {
+            key = String.valueOf(currentLine);
+            value = kv[0];
+        } else if (kv.length == 2) {
+            key = kv[0];
+            value = kv[1];
+        } else {
+            return null;
+        }
+
+        ++currentLine;
+
+        return new MWPair<>(key, value);
     }
 
     public void close() throws IOException {
