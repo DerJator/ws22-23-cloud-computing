@@ -3,10 +3,16 @@ package mw.mapreduce.jobs.friendextract;
 import mw.mapreduce.core.MWContext;
 import mw.mapreduce.core.MWReducer;
 
+import java.util.Iterator;
+
 public class MWFriendExtractReducer extends MWReducer {
     @Override
-    protected void map(String key , String value , MWContext<?> context) throws Exception {
-        context.write(value, key);
+    protected void reduce(String key , Iterable<String> values, MWContext <?> context) throws Exception {
+        Iterator<String> iterator = values.iterator();
+        while(iterator.hasNext()){
+            context.write(key, iterator.next());
+        }
+        context.outputComplete();
     }
 
 }
