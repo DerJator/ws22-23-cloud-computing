@@ -1,4 +1,6 @@
 package mw.mapreduce.jobs.friendextract;
 
-public class MWFriendExtractMapper {
+import mw.mapreduce.core.MWMapper;
+
+public class MWFriendExtractMapper extends MWMapper {
 }

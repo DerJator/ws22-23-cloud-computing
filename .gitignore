@@ -21,5 +21,7 @@ registry.address
 .credentials.txt
 gruppe9.pem
 gruppe9_2.pem
+\mapper_*
+\reducer_*
 .idea/
 *.iml

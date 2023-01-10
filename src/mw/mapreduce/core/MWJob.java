@@ -8,8 +8,8 @@ import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.util.MWPair;
 
 public class MWJob {
-   private MWReader<MWPair<String, String>> reader;
-   private java.util.Comparator<String> comparator;
+   protected MWReader<MWPair<String, String>> reader;
+   protected java.util.Comparator<String> comparator;
 
    public MWJob() {
       this.comparator = new Comparator<String>() {
