@@ -1,6 +1,6 @@
 package mw.mapreduce.core;
 
-import java.util.Iterator;
+import java.io.IOException;
 
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.util.MWPair;
@@ -9,37 +9,37 @@ public class MWMapper implements Runnable {
 
     private MWMapContext context;
 
-    public MWMapper(){
+    public MWMapper() {
         context = null;
     }
 
     @Override
     public void run() {
-        MWReader<MWPair<String, Iterator<String>>> reader;
-        if(context != null) {
-            reader = context.getReader();
-        } else {
+        if (context == null) {
             System.out.printf("Mapper %s has no context", Thread.currentThread().getName());
             return;
         }
-        // Iterate through all the assigned data and map it
+
+        MWReader<MWPair<String, String>> reader = context.getReader();
+
+        MWPair<String, String> pair = null;
         try {
-            MWPair<String, Iterator<String>> data = reader.read();
-            Iterator<String> iterator = data.getValue();
-            while(iterator.hasNext()) {
-                map(data.getKey(), iterator.next(), context);
+            while ((pair = reader.read()) != null) {
+                map(pair.getKey(), pair.getValue(), context);
             }
             context.outputComplete();
-        } catch(Exception e) {
+        } catch (IOException e) {
+            e.printStackTrace();
+        } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    public void setContext(MWMapContext context){
+    public void setContext(MWMapContext context) {
         this.context = context;
     }
 
-    protected void map(String key , String value , MWContext <?> context) throws Exception {
+    protected void map(String key, String value, MWContext<?> context) throws Exception {
         context.write(key, value);
     }
 }

@@ -11,6 +11,7 @@ import mw.mapreduce.core.MWJob;
 import mw.mapreduce.core.MWMapContext;
 import mw.mapreduce.core.MWMapper;
 import mw.mapreduce.core.MWReduceContext;
+import mw.mapreduce.core.MWReducer;
 import mw.mapreduce.reader.MWMergingReader;
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.reader.MWReduceReader;
@@ -18,8 +19,8 @@ import mw.mapreduce.util.MWPair;
 
 public class MWMapReduce {
 
-    private static int MAPPER_COUNT = 8;
-    private static int REDUCER_COUNT = 4;
+    private static int MAPPER_COUNT = 4;
+    private static int REDUCER_COUNT = 2;
 
     private static File infile;
     private static MWJob jobFactory;
@@ -38,9 +39,10 @@ public class MWMapReduce {
             MWReader<MWPair<String, String>> reader = jobFactory.createInputReader(infile.getName(),
                     i * inputPartitionSize,
                     currentUpperBoundary);
+            System.out.println("FROM: " + i*inputPartitionSize + "\tTO: " + currentUpperBoundary);
 
             MWMapContext mapContext = new MWMapContext(String.format("%s_%d", tmpPrefix, i), reader,
-                    jobFactory.getComparator());
+                    pairComparator, REDUCER_COUNT);
             MWMapper mapper = jobFactory.createMapper();
             mapper.setContext(mapContext);
 
@@ -51,17 +53,28 @@ public class MWMapReduce {
         mapExecutor.awaitTermination(5, TimeUnit.MINUTES);
     }
 
-    private static void reducePhase(String outPrefix) {
+    private static void reducePhase(String outPrefix, String tmpPrefix) throws IOException, InterruptedException {
         ExecutorService reduceExecutor = Executors.newFixedThreadPool(REDUCER_COUNT);
 
-        try {
-            MWReduceContext reduceContext = new MWReduceContext(
-                    new MWReduceReader(new MWMergingReader(pairComparator, "")));
-        } catch (IOException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
+        for (int i = 0; i < REDUCER_COUNT; ++i) {
+            // get all the filenames of partitions created by the mappers that this reducer
+            // shall process
+            String[] partitions = new String[MAPPER_COUNT];
+            for (int j = 0; j < MAPPER_COUNT; ++j) {
+                partitions[j] = String.format("%s_%d_p-%d", tmpPrefix, j, i);
+            }
+            // create a reader over all the partitions for this reducer
+            MWReduceReader reader = new MWReduceReader(new MWMergingReader(pairComparator, partitions));
+            MWReduceContext reduceContext = new MWReduceContext(String.format("%s_%d", outPrefix, i), reader);
+
+            MWReducer reducer = jobFactory.createReducer();
+            reducer.setContext(reduceContext);
+
+            reduceExecutor.execute(reducer);
         }
 
+        reduceExecutor.shutdown();
+        reduceExecutor.awaitTermination(5, TimeUnit.MINUTES);
     }
 
     public static void main(String[] args) throws InterruptedException {
@@ -114,10 +127,11 @@ public class MWMapReduce {
             e.printStackTrace();
             System.exit(1);
         }
-        // sort();
-        reducePhase(outPrefix);
 
-        // get the user configured comparator
-        java.util.Comparator<String> comparator = jobFactory.getComparator();
+        try {
+            reducePhase(outPrefix, tmpPrefix);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 }

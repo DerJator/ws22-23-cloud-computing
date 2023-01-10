@@ -1,31 +1,38 @@
 package mw.mapreduce.core;
 
-import mw.mapreduce.reader.MWReader;
-import mw.mapreduce.util.MWPair;
-
+import java.io.BufferedWriter;
+import java.io.FileWriter;
 import java.io.IOException;
 
-public class MWReduceContext implements MWContext<Iterable<String>> {
-    MWReader<MWPair<String, Iterable<String>>> mwReduceReader;
-    boolean outputCompleted;
+import mw.mapreduce.reader.MWReader;
+import mw.mapreduce.reader.MWReduceReader;
+import mw.mapreduce.util.MWPair;
 
-    public MWReduceContext(MWReader<MWPair<String, Iterable<String>>> mwReduceReader) {
-        this.mwReduceReader = mwReduceReader;
-        outputCompleted = false;
+public class MWReduceContext implements MWContext<Iterable<String>> {
+    private MWReduceReader reduceReader;
+    private BufferedWriter writer;
+
+    public MWReduceContext(String outFilename, MWReduceReader reduceReader)
+            throws IOException {
+        this.reduceReader = reduceReader;
+
+        FileWriter fWriter = new FileWriter(outFilename);
+        this.writer = new BufferedWriter(fWriter);
     }
 
     @Override
     public MWReader<MWPair<String, Iterable<String>>> getReader() {
-        return mwReduceReader;
+        return this.reduceReader;
     }
 
     @Override
     public void write(String key, String value) throws IOException {
-        // TODO: maybe sort key value pairs
+        writer.write(key + "\t" + value);
+        writer.newLine();
     }
 
     @Override
     public void outputComplete() throws IOException {
-        outputCompleted = true;
+        this.writer.close();
     }
 }
