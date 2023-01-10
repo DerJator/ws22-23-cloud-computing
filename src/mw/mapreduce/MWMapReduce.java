@@ -31,15 +31,15 @@ public class MWMapReduce {
         // partition the input data
         long inputPartitionSize = infile.length() / MAPPER_COUNT;
         for (int i = 0; i < MAPPER_COUNT; ++i) {
-            long currentUpperBoundary = (i + 1) * inputPartitionSize;
+            long bytesToRead = inputPartitionSize;
             if (i == MAPPER_COUNT - 1)
-                currentUpperBoundary += infile.length() % MAPPER_COUNT;
+                bytesToRead += infile.length() % MAPPER_COUNT;
 
             // create a reader that supplies one partition of infile for one mapper
             MWReader<MWPair<String, String>> reader = jobFactory.createInputReader(infile.getName(),
                     i * inputPartitionSize,
-                    currentUpperBoundary);
-            System.out.println("FROM: " + i*inputPartitionSize + "\tTO: " + currentUpperBoundary);
+                    bytesToRead);
+            System.out.println("FROM: " + i * inputPartitionSize + "\tTO: " + bytesToRead);
 
             MWMapContext mapContext = new MWMapContext(String.format("%s_%d", tmpPrefix, i), reader,
                     pairComparator, REDUCER_COUNT);
