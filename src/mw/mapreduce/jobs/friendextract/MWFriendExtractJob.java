@@ -7,6 +7,7 @@ import mw.mapreduce.reader.MWKeyValueReader;
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.util.MWPair;
 
+import java.io.IOException;
 import java.util.Comparator;
 
 public class MWFriendExtractJob extends MWJob {
@@ -29,7 +30,7 @@ public class MWFriendExtractJob extends MWJob {
     }
 
     @Override
-    public MWReader<MWPair<String, String>> createInputReader(String filepath, long start_index, long length) {
-        return new MWDumpReader();
+    public MWReader<MWPair<String, String>> createInputReader(String filepath, long start_index, long length) throws IOException {
+        return new MWDumpReader(filepath, start_index, length);
     }
 }
