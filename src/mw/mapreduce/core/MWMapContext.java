@@ -1,26 +1,38 @@
 package mw.mapreduce.core;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.FileReader;
+import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.stream.Collectors;
+import java.util.PriorityQueue;
 
+import mw.mapreduce.reader.MWMergingReader;
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.util.MWPair;
 
 public class MWMapContext implements MWContext<String> {
-    MWReader<MWPair<String, String>> mwMapReader;
-    Comparator<String> comparator;
-    boolean outputCompleted;
+    private MWReader<MWPair<String, String>> mwMapReader;
+    private Comparator<MWPair<String, String>> comparator;
+    private String tmpprefix;
+    private int REDUCER_COUNT;
 
-    public MWMapContext(String filename, MWReader<MWPair<String, String>> mwMapReader, Comparator<String> comparator) {
+    private int tmpFileCounter;
+    private ArrayList<String> tmpFileNames;
+    private PriorityQueue<MWPair<String, String>> tmpList;
+    private static final int TMP_LIST_MAX_SIZE = 10_000;
+
+    public MWMapContext(String tmpprefix, MWReader<MWPair<String, String>> mwMapReader,
+            Comparator<MWPair<String, String>> comparator, int REDUCER_COUNT) throws IOException {
         this.mwMapReader = mwMapReader;
         this.comparator = comparator;
-        outputCompleted = false;
+        this.tmpprefix = tmpprefix;
+        this.REDUCER_COUNT = REDUCER_COUNT;
+
+        this.tmpFileCounter = -1;
+        this.tmpFileNames = new ArrayList<>();
+        this.tmpList = new PriorityQueue<>(comparator);
     }
 
     @Override
@@ -30,44 +42,72 @@ public class MWMapContext implements MWContext<String> {
 
     @Override
     public void write(String key, String value) throws IOException {
-        // Read already written pairs
-        FileReader reader = new FileReader("tmpprefix1.txt");
-        BufferedReader bufferedReader = new BufferedReader(reader);
-        ArrayList<MWPair<String, String>> pairs = new ArrayList<>();
-        String rawPair;
+        // add pair to sorted list
+        tmpList.add(new MWPair<>(key, value));
 
-        while ((rawPair = bufferedReader.readLine()) != null) {
-            String[] pair = rawPair.split("\\$", 0);
-            pairs.add(new MWPair<>(pair[0], pair[1]));
+        // if sorted list exceeds the size we want to hold in the RAM, write the list to
+        // a temporary file
+        if (tmpList.size() >= TMP_LIST_MAX_SIZE) {
+            saveTmpList();
         }
-        reader.close();
-
-        // Add new pair and sort them
-        pairs.add(new MWPair<>(key, value));
-        pairs.stream().map(MWPair::getKey).collect(Collectors.toList()).sort(comparator);
-
-        // Overwrite old file by expanded and sorted list of pairs
-        FileWriter writer = new FileWriter("tmpprefix1.txt");
-        BufferedWriter bufferedWriter = new BufferedWriter(writer);
-        for (MWPair<String, String> pair : pairs) {
-            bufferedWriter.write(pair.getKey() + "$" + pair.getValue());
-            bufferedWriter.newLine();
-        }
-
-        bufferedWriter.close();
     }
 
     @Override
     public void outputComplete() throws IOException {
-        outputCompleted = true;
-        // TODO partition pairs
-        /*
-         * jeder mapper bekommt seine eigene Partition pro reducer
-         * e.g. 4 Mapper->8 Partitionen bei 2 reducern
-         * reducer bekommt dann merge reader ueber die 4 Partitionen, die fuer ihn
-         * gedacht sind.
-         * werte muessen sortiert in partition geschrieben werden
-         * partitionId = (key.hash() & Integer.MAX_VALUE) % NUM_REDUCERS
-         */
+        saveTmpList();
+
+        // open a writer for each partition
+        BufferedWriter[] writers = new BufferedWriter[REDUCER_COUNT];
+        for (int i = 0; i < REDUCER_COUNT; ++i) {
+            FileWriter writer = new FileWriter(String.format("%s_p-%d", tmpprefix, i));
+            writers[i] = new BufferedWriter(writer);
+        }
+
+        // get a sorted list of all the pairs that this mapper produced
+        MWMergingReader allPairs = new MWMergingReader(comparator, tmpFileNames.toArray(new String[0]));
+        // assign each pair to a partition
+        MWPair<String, String> pair = null;
+        while ((pair = allPairs.read()) != null) {
+            int partition = (pair.getKey().hashCode() & Integer.MAX_VALUE) % REDUCER_COUNT;
+            writers[partition].write(pair.getKey() + "\t" + pair.getValue());
+            writers[partition].newLine();
+        }
+
+        // close the writers for the partitions
+        for (int i = 0; i < REDUCER_COUNT; ++i) {
+            writers[i].close();
+        }
+
+        // delete all the temporary files
+        tmpFileNames.forEach(filename -> {
+            File f = new File(filename);
+            f.delete();
+        });
+
+    }
+
+    /**
+     * stores the tmpList to a temporary file in order to keep RAM usage low
+     * the tmp file name gets added to the tmpFileNames list
+     *
+     * @throws IOException
+     */
+    private void saveTmpList() throws IOException {
+        if (tmpList.isEmpty())
+            return;
+
+        ++tmpFileCounter;
+        String tmpFileName = String.format("%s_%d", tmpprefix, tmpFileCounter);
+        this.tmpFileNames.add(tmpFileName);
+        FileWriter fWriter = new FileWriter(tmpFileName);
+        BufferedWriter writer = new BufferedWriter(fWriter);
+
+        while (tmpList.size() > 0) {
+            MWPair<String, String> p = tmpList.poll();
+            writer.write(p.getKey() + "\t" + p.getValue());
+            writer.newLine();
+        }
+
+        writer.close();
     }
 }
