@@ -14,19 +14,10 @@ public class MWFriendExtractJob extends MWJob {
     public MWFriendExtractJob(){
         super();
     }
-    @Override
-    public MWFriendExtractMapper createMapper(){
-        return new MWFriendExtractMapper();
-    }
 
     @Override
     public MWFriendExtractReducer createReducer(){
         return new MWFriendExtractReducer();
-    }
-
-    @Override
-    public Comparator<String> getComparator(){
-        return new FriendSortComparator();
     }
 
     @Override
