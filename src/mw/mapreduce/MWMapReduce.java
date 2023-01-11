@@ -103,15 +103,19 @@ public class MWMapReduce {
         // determine which app should be run and select the job factory accordingly
         switch (args[0]) {
             case "friendsort":
+                System.out.println("Executing FriendSortJob");
                 jobFactory = new MWFriendSortJob();
                 break;
             case "friendextract":
+                System.out.println("Executing FriendExtractJob");
                 jobFactory = new MWFriendExtractJob();
                 break;
             case "friendcount":
+                System.out.println("Executing FriendCountJob");
                 jobFactory = new MWFriendCountJob();
                 break;
             default:
+                System.out.println("Executing default job");
                 jobFactory = new MWJob();
                 break;
         }
