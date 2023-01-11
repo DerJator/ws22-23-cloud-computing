@@ -12,6 +12,9 @@ import mw.mapreduce.core.MWMapContext;
 import mw.mapreduce.core.MWMapper;
 import mw.mapreduce.core.MWReduceContext;
 import mw.mapreduce.core.MWReducer;
+import mw.mapreduce.jobs.friendcount.MWFriendCountJob;
+import mw.mapreduce.jobs.friendextract.MWFriendExtractJob;
+import mw.mapreduce.jobs.friendsort.MWFriendSortJob;
 import mw.mapreduce.reader.MWMergingReader;
 import mw.mapreduce.reader.MWReader;
 import mw.mapreduce.reader.MWReduceReader;
@@ -39,7 +42,6 @@ public class MWMapReduce {
             MWReader<MWPair<String, String>> reader = jobFactory.createInputReader(infile.getName(),
                     i * inputPartitionSize,
                     bytesToRead);
-            System.out.println("FROM: " + i * inputPartitionSize + "\tTO: " + bytesToRead);
 
             MWMapContext mapContext = new MWMapContext(String.format("%s_%d", tmpPrefix, i), reader,
                     pairComparator, REDUCER_COUNT);
@@ -101,12 +103,13 @@ public class MWMapReduce {
         // determine which app should be run and select the job factory accordingly
         switch (args[0]) {
             case "friendsort":
-                // jobFactory = new MWFriendSortJob();
-                jobFactory = null;
+                jobFactory = new MWFriendSortJob();
                 break;
-            case "firendextract":
-                // jobFactory = new MWFirendExtractJob();
-                jobFactory = null;
+            case "friendextract":
+                jobFactory = new MWFriendExtractJob();
+                break;
+            case "friendcount":
+                jobFactory = new MWFriendCountJob();
                 break;
             default:
                 jobFactory = new MWJob();
