@@ -24,6 +24,5 @@ public class MWFriendCountReducer extends MWReducer {
             }
         }
         context.write(clearName, String.valueOf(friendCounter));
-        context.outputComplete();
     }
 }
