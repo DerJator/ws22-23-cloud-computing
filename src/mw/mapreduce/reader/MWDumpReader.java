@@ -40,7 +40,7 @@ public class MWDumpReader implements MWReader<MWPair<String, String>>{
     private boolean findProfile() throws IOException {
         String line;
         while ((line = this.splitReader.readLine()) != null) {
-            if (line.matches(".*\\| Facebook</title>$")) {
+            if (line.contains("<title>")) {
                 this.currentId = getNextId();
                 return true;
             }
@@ -70,16 +70,18 @@ public class MWDumpReader implements MWReader<MWPair<String, String>>{
             line = this.splitReader.forceReadLine();
 
             // If we read the title of the next profile, there were no friends left
-            if (line.matches(".*\\| Facebook</title>$")) return null;
+            if (line.contains("</html>")) return null;
 
             if (line.contains("rel=\"friend\"")) {
                 // found line containing the friend id
                 // extract id
-                Pattern pattern = Pattern.compile(".*facebook.com(/people/[\\w-]+)?/([\\w-]+)");
-                Matcher matcher = pattern.matcher(line);
-                if (!matcher.find())
-                    throw new RuntimeException("Friend syntax does not include a friend id");
-                return matcher.group(2);
+                String[] splitLine = line.split("\"");
+                for (String s : splitLine) {
+                    if (s.contains("facebook.com"))
+                        line = s;
+                }
+                splitLine = line.split("/");
+                return splitLine[splitLine.length - 1];
             }
         }
     }
