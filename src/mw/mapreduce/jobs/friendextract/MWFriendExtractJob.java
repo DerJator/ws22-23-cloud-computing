@@ -16,6 +16,11 @@ public class MWFriendExtractJob extends MWJob {
     }
 
     @Override
+    public MWFriendExtractMapper createMapper() {
+        return new MWFriendExtractMapper();
+    }
+
+    @Override
     public MWFriendExtractReducer createReducer(){
         return new MWFriendExtractReducer();
     }

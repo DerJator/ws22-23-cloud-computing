@@ -5,10 +5,12 @@ import mw.mapreduce.util.MWSplitTextFileInput;
 
 import java.io.IOException;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MWDumpReader implements MWReader<MWPair<String, String>>{
     private MWSplitTextFileInput splitReader;
-    private String currentId = "";      // indicates if reader is in profile
+    private String currentId = null;      // indicates if reader is in profile
 
     public MWDumpReader(String filepath) throws IOException {
         this.splitReader = new MWSplitTextFileInput(filepath);
@@ -20,32 +22,30 @@ public class MWDumpReader implements MWReader<MWPair<String, String>>{
 
     @Override
     public MWPair<String, String> read() throws IOException {
-        String line = "";
+        if (currentId == null && !findProfile())
+            return null;
 
-        // If reader is not (yet or again) in a profile, use normal readLine
-        if (Objects.equals(currentId, "")) {
-            while (line != null) {
-                line = this.splitReader.readLine();
-
-                if (line.matches("\\| Facebook</title>$")) {
-                    // found profile - reader has to read till end of profile
-                    currentId = getNextId();
-                    String friendId = getNextFriendId();
-                    return new MWPair<>(currentId, friendId);
-                }
-            }
-            return null;    // reader reached its capacity or EOF
-        } else {
-            // If reader was already in profile, get next friend id
+        while (true) {
             String friendId = getNextFriendId();
             if (friendId == null) {
-                currentId = "";     // leave profile
-                return null;        // TODO: Should not return null, instead use normal reader
+                if (!findProfile())
+                    return null;
+                else
+                    continue;
             }
             return new MWPair<>(currentId, friendId);
         }
+    }
 
-
+    private boolean findProfile() throws IOException {
+        String line;
+        while ((line = this.splitReader.readLine()) != null) {
+            if (line.matches(".*\\| Facebook</title>$")) {
+                this.currentId = getNextId();
+                return true;
+            }
+        }
+        return false;
     }
 
     private String getNextId() throws IOException {
@@ -70,15 +70,16 @@ public class MWDumpReader implements MWReader<MWPair<String, String>>{
             line = this.splitReader.forceReadLine();
 
             // If we read the title of the next profile, there were no friends left
-            if (line.matches("\\| Facebook</title>$")) return null;
+            if (line.matches(".*\\| Facebook</title>$")) return null;
 
             if (line.contains("rel=\"friend\"")) {
                 // found line containing the friend id
                 // extract id
-                String[] splitLine = line.split("/", 6);
-                line = splitLine[splitLine.length - 1];
-                splitLine = line.split("\"", 2);
-                return splitLine[0];
+                Pattern pattern = Pattern.compile(".*facebook.com(/people/[\\w-]+)?/([\\w-]+)");
+                Matcher matcher = pattern.matcher(line);
+                if (!matcher.find())
+                    throw new RuntimeException("Friend syntax does not include a friend id");
+                return matcher.group(2);
             }
         }
     }
