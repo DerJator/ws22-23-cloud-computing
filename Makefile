@@ -15,8 +15,14 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 
 all: $(CLASS_FILES)
 
-run-mapreduce: all $(DIR_OUT)/mw/mapreduce/MWMapReduce.class
-	java -classpath $(CLASSPATH) mw.mapreduce.MWMapReduce $(ARGS)
+run-zookeeper-client: $(DIR_OUT)/mw/zookeeper/MWZooKeeper.class
+	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeper $(ARGS)	
+
+run-zookeeper-server: $(DIR_OUT)/mw/zookeeper/MWZooKeeperServer.class
+	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeperServer $(ARGS)
+
+# run-mapreduce: all $(DIR_OUT)/mw/mapreduce/MWMapReduce.class
+# 	java -classpath $(CLASSPATH) mw.mapreduce.MWMapReduce $(ARGS)
 
 # run-dfs-client: $(DIR_OUT)/mw/dfsclient/MWDFSClient.class
 #	java -classpath $(CLASSPATH) mw.dfsclient.MWDFSClient $(ARGS)

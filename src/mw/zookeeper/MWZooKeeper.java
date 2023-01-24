@@ -3,6 +3,7 @@ package mw.zookeeper;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.ConnectException;
 import java.net.Socket;
 
 
@@ -60,6 +61,7 @@ public class MWZooKeeper {
 
 
 	public void openConnection(String host, int port) throws IOException {
+		System.out.println("[CLIENT] Trying to connect to server.");
 		socket = new Socket(host, port);
 		socket.setTcpNoDelay(true);
 		socketOutput = new ObjectOutputStream(socket.getOutputStream());
@@ -86,4 +88,37 @@ public class MWZooKeeper {
 		}
 	}
 
+	public static void main(String[] args) {
+		if (args.length != 2) {
+			System.err.println("Usage: MWZookeeper <Server-IP> <Port>");
+			System.exit(1);
+		}
+		MWZooKeeper instance = new MWZooKeeper();
+
+		String serverIp = args[0];
+		int port = Integer.parseInt(args[1]);
+
+		// Open connection to server
+		try {
+			instance.openConnection(serverIp, port);
+			System.out.println("[CLIENT] Connected to server.");
+		} catch(ConnectException ce) {
+			System.err.println("Could not reach server. Maybe it is not started yet?");
+			return;
+		} catch(Exception e) {
+			e.printStackTrace();
+		}
+		// Send test request and read resonse
+		MWZooKeeperRequest request = new MWZooKeeperRequest(MWZooKeeperOperation.CREATE, "/test");
+		MWZooKeeperResponse response;
+		try { 
+			response = instance.sendReceive(request);
+			System.out.println("Got response: " + response.getPath());
+			instance.socketOutput.close();
+		} catch (MWZooKeeperException ze) {
+			System.out.println(ze.getMessage());
+		} catch(Exception e) {
+			e.printStackTrace();
+		}
+	}
 }
