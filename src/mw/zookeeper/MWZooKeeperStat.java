@@ -35,6 +35,10 @@ public class MWZooKeeperStat implements Serializable {
 		this.version = version;
 	}
 
+	public void incrVersion() {
+		this.version++;
+	}
+
 	public int getVersion() {
 		return version;
 	}
