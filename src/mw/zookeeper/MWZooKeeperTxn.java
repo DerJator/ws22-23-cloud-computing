@@ -11,7 +11,7 @@ public class MWZooKeeperTxn implements Serializable {
     private final String path;
     private final byte[] data;
 
-    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data) {
+    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data) { // TODO: Change type to own ENUM with READ_SUCCESS, ERROR, DELETE_SUCCESS, etc
         this.transactionType = type;
         this.path = path;
         this.data = data;
