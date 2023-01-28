@@ -10,11 +10,18 @@ public class MWZooKeeperTxn implements Serializable {
     private final MWZooKeeperOperation transactionType;
     private final String path;
     private final byte[] data;
+    private final long zxid;
 
-    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data) { // TODO: Change type to own ENUM with READ_SUCCESS, ERROR, DELETE_SUCCESS, etc
-        this.transactionType = type;
+    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data, long zxid) {
+        if((type == MWZooKeeperOperation.CREATE || type == MWZooKeeperOperation.SET_DATA) && data == null) {
+            System.err.println("Create and set data cannot be used with null data.");
+            this.transactionType = MWZooKeeperOperation.ERROR;
+        } else {
+            this.transactionType = type;
+        }
         this.path = path;
         this.data = data;
+        this.zxid = zxid;
     }
 
     public MWZooKeeperOperation getTransactionType() {
