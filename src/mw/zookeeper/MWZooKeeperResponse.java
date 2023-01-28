@@ -20,6 +20,14 @@ public class MWZooKeeperResponse implements Serializable {
 		this.stat = null;
 		this.exception = null;
 	}
+
+
+	public MWZooKeeperResponse(String path, byte[] data, MWZooKeeperStat stat, MWZooKeeperException exception) {
+		this.path = path;
+		this.data = data;
+		this.stat = stat;
+		this.exception = exception;
+	}
 	
 
 	public void setPath(String path) {
