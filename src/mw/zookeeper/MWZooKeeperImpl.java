@@ -8,15 +8,24 @@ public class MWZooKeeperImpl {
 	write requests only if the server knows it is the leader or if version == -1
 	 */
 	private MWZooKeeperStat state;
-	private HashMap<String, byte[]> data;
+	private HashMap<String, byte[]> confirmedData;
+	//Current changes is a Hashmap which only holds changes and is empty for replicas
+	private HashMap<String, byte[]> currentChanges;
+	private boolean isLeader;
 
 	public MWZooKeeperImpl() {
 		state = new MWZooKeeperStat();
-		data = new HashMap<>();
+		confirmedData = new HashMap<>();
+		currentChanges = new HashMap<>();
 	}
 
+	/**
+	 *
+	 * @param request read request which reads from local data
+	 * @return response if action succeeded
+	 */
 	public MWZooKeeperResponse processReadRequest(MWZooKeeperRequest request) {
-		byte[] localData = data.get(request.getPath());
+		byte[] localData = confirmedData.get(request.getPath());
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
 
 		if(localData == null) {
@@ -29,33 +38,80 @@ public class MWZooKeeperImpl {
 		return response;
 	}
 
+	/**
+	 * Only called if replica.isLeader is true
+	 * @param request Request given to object by the server
+	 * @param zxid Unique transaction identifier
+	 * @return Transaction for write request
+	 */
 	public MWZooKeeperTxn processWriteRequest(MWZooKeeperRequest request, long zxid) {
-		MWZooKeeperOperation operation = request.getOperation();
-		MWZooKeeperTxn transaction;
+		// Check for version
+		if (request.getVersion() != this.state.getVersion() || request.getVersion() != -1)
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(), zxid);
 
-		return null;
+		// Check if execution of operation can be done or if the state forbids it
+		MWZooKeeperOperation operation = request.getOperation();
+		if(!checkForValidData(operation, request.getPath()))
+			operation = MWZooKeeperOperation.ERROR;
+
+		// Write changes in currentChanges
+		// For DELETE, this sets the data entry in the node to null
+		currentChanges.put(request.getPath(), request.getData());
+
+		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), zxid);
 	}
 
+
+	// Apply transaction and delete the corresponding entry from currentChanges if isLeader
 	public MWZooKeeperResponse applyTxn(MWZooKeeperTxn txn, long zxid) {
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
+		MWZooKeeperOperation transactionType = txn.getTransactionType();
+		String path = txn.getPath();
+		byte[] changedData = txn.getData();
 
-		if(txn.getTransactionType() == MWZooKeeperOperation.ERROR) {
-			response.setException(new MWZooKeeperException("The given transaction is an error transaction that can't be applied!"));
-		} else {
-			String path = txn.getPath();
-			byte[] changedData = txn.getData();
-			if(txn.getTransactionType() != MWZooKeeperOperation.DELETE) {
-				data.put(path, changedData);
-			} else {
-				data.remove(path);
-			}
-			this.state.incrVersion();
-			this.state.setLastModifiedZXID(zxid);
+		if(transactionType == MWZooKeeperOperation.ERROR) {
+			MWZooKeeperException exception =
+					new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
+			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, exception);
 		}
 
+		// Apply the transaction to the confirmed data and remove the changes from current changes
+		if(transactionType == MWZooKeeperOperation.DELETE) {
+			confirmedData.remove(path);
+		} else {
+			confirmedData.put(path, changedData);
+		}
+		if(isLeader)
+			currentChanges.remove(path);
+		this.state.incrVersion();
+		this.state.setLastModifiedZXID(zxid);
 		response.setStat(this.state);
 
-		return null;
+		return response;
 	}
 
+
+	public boolean checkForValidData(MWZooKeeperOperation operation, String path) {
+		// For CREATE, check if key has already been created or recently deleted
+		boolean recentlyDeleted = currentChanges.containsKey(path) && currentChanges.get(path) == null;
+		boolean keyIsEmpty = !currentChanges.containsKey(path)  && !confirmedData.containsKey(path);
+
+		if(operation == MWZooKeeperOperation.CREATE) { // TODO: Check if parent nodes exist!
+			return recentlyDeleted || keyIsEmpty;
+		}
+
+		// For (DELETE or SET_DATA) Check if there is an existing key to change/delete the value to
+		return !recentlyDeleted && !keyIsEmpty;
+	}
+
+
+	public void setLeader(){
+		this.isLeader = true;
+	}
+
+
+	public void unsetLeader(){
+		this.isLeader = false;
+		// TODO: This needs to handle the currentChanges somehow
+	}
 }
