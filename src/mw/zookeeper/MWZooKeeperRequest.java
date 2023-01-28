@@ -41,7 +41,8 @@ public class MWZooKeeperRequest implements Serializable {
 	}
 	
 	public void setData(byte[] data) {
-		this.data = data;
+		if(this.operation != MWZooKeeperOperation.DELETE)
+			this.data = data;
 	}
 	
 	public byte[] getData() {
