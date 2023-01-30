@@ -93,12 +93,10 @@ public class MWZooKeeper {
 			System.err.println("Usage: MWZookeeper <Server-IP> <Port>");
 			System.exit(1);
 		}
-		MWZooKeeper instance = new MWZooKeeper();
-
 		String serverIp = args[0];
 		int port = Integer.parseInt(args[1]);
 
-		// Open connection to server
+		MWZooKeeper instance = new MWZooKeeper();
 		try {
 			instance.openConnection(serverIp, port);
 			System.out.println("[CLIENT] Connected to server.");
@@ -108,10 +106,9 @@ public class MWZooKeeper {
 		} catch(Exception e) {
 			e.printStackTrace();
 		}
-		// Send test request and read resonse
 		MWZooKeeperRequest request = new MWZooKeeperRequest(MWZooKeeperOperation.CREATE, "/test");
 		MWZooKeeperResponse response;
-		try { 
+		try { // Try if sending of request and response works
 			response = instance.sendReceive(request);
 			System.out.println("Got response: " + response.getPath());
 			instance.socketOutput.close();
@@ -121,4 +118,6 @@ public class MWZooKeeper {
 			e.printStackTrace();
 		}
 	}
+
+
 }
