@@ -46,8 +46,8 @@ public class MWZooKeeperImpl {
 	 */
 	public MWZooKeeperTxn processWriteRequest(MWZooKeeperRequest request, long zxid) {
 		// Check for version
-		if (request.getVersion() != this.state.getVersion() || request.getVersion() != -1)
-			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(), zxid);
+		if (request.getVersion() != this.state.getVersion() && request.getVersion() != -1)
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(), this.state.getVersion(), zxid);
 
 		// Check if execution of operation can be done or if the state forbids it
 		MWZooKeeperOperation operation = request.getOperation();
@@ -58,7 +58,7 @@ public class MWZooKeeperImpl {
 		// For DELETE, this sets the data entry in the node to null
 		currentChanges.put(request.getPath(), request.getData());
 
-		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), zxid);
+		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), request.getVersion(), zxid);
 	}
 
 
@@ -69,6 +69,9 @@ public class MWZooKeeperImpl {
 		String path = txn.getPath();
 		byte[] changedData = txn.getData();
 
+		// Check for version and error transaction
+		if (!(txn.getVersion() == -1 || txn.getVersion() == this.state.getVersion()))
+			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Versions did not match"));
 		if(transactionType == MWZooKeeperOperation.ERROR) {
 			MWZooKeeperException exception =
 					new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");

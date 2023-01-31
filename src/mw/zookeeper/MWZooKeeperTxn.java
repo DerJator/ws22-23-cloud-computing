@@ -11,8 +11,9 @@ public class MWZooKeeperTxn implements Serializable {
     private final String path;
     private final byte[] data;
     private final long zxid;
+    private final int version;
 
-    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data, long zxid) {
+    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data, int version, long zxid) {
         if((type == MWZooKeeperOperation.CREATE || type == MWZooKeeperOperation.SET_DATA) && data == null) {
             System.err.println("Create and set data cannot be used with null data.");
             this.transactionType = MWZooKeeperOperation.ERROR;
@@ -21,6 +22,7 @@ public class MWZooKeeperTxn implements Serializable {
         }
         this.path = path;
         this.data = data;
+        this.version = version;
         this.zxid = zxid;
     }
 
@@ -34,5 +36,9 @@ public class MWZooKeeperTxn implements Serializable {
 
     public byte[] getData() {
         return data;
+    }
+
+    public int getVersion() {
+        return version;
     }
 }
