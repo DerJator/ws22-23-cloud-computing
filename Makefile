@@ -14,6 +14,8 @@ CLASS_FILES := $(patsubst %.java, $(DIR_OUT)/%.class, $(SRC_FILES:$(DIR_SRC)/%=%
 .PHONY: all
 
 all: $(CLASS_FILES)
+run-zookeeper-impl-test: $(DIR_OUT)/mw/zookeeper/MWZooKeeperImplTest.class
+	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeperImplTest
 
 run-zookeeper-client: $(DIR_OUT)/mw/zookeeper/MWZooKeeper.class
 	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeper $(ARGS)	
