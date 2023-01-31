@@ -1,6 +1,7 @@
 package mw.zookeeper;
 
 import java.io.Serializable;
+import java.util.UUID;
 
 
 /**
@@ -13,16 +14,22 @@ public class MWZooKeeperRequest implements Serializable {
 	private int version;
 	private byte[] data;
 	private boolean ephemeral;
-	
-	
+	private UUID clientId;
+
+
 	public MWZooKeeperRequest(MWZooKeeperOperation operation, String path) {
 		this.operation = operation;
 		this.path = path;
 		this.version = -1;
 		this.data = null;
 		this.ephemeral = false;
+		this.clientId = null;
 	}
 
+
+	public void setClientId(UUID id){
+		this.clientId = id;
+	}
 
 	public MWZooKeeperOperation getOperation() {
 		return operation;
