@@ -1,11 +1,16 @@
 package mw.zookeeper;
 
+import org.apache.zookeeper.zab.Zab;
+import org.apache.zookeeper.zab.ZabCallback;
+import org.apache.zookeeper.zab.ZabStatus;
+
+import java.io.Serializable;
 import java.net.ServerSocket;
 import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Every ZKServer is a ZAB Callback object (TODO), read requests are delivered to the Thread-Worker,
+/** Every ZKServer is a ZAB Callback object, read requests are delivered to the Thread-Worker,
  write requests are automatically forwarded to the leader via ZAB, the leader creates a transaction which is delivered
  to all replicas via ZAB. This transaction needs to be assigned to the right Thread / client (the one that received the original
  request) and then the thread creates a response.
@@ -13,7 +18,7 @@ import java.util.concurrent.Executors;
  Server needs to remember clients that are connected by a unique ID.
  */
 
-public class MWZooKeeperServer {
+public class MWZooKeeperServer implements ZabCallback {
     // Connection
     private ServerSocket serverSocket;
     private int port;
@@ -132,5 +137,20 @@ public class MWZooKeeperServer {
 
     public void unsetLeader(){
         this.isLeader = false;
+    }
+
+    @Override
+    public void deliverTxn(Serializable txn, long zxid) {
+        // TODO: Delivery of the next ordered transaction
+    }
+
+    @Override
+    public void deliverRequest(Serializable request) {
+        // TODO: Delivery of a request forwarded to the requester
+    }
+
+    @Override
+    public void status(ZabStatus status, String leader) {
+        // TODO: Notification of changes in status
     }
 }
