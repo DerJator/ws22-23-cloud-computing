@@ -40,6 +40,7 @@ public class MWZooKeeperClientWorker implements Runnable {
                     out.writeObject(response);
                 } catch (EOFException e) {
                     System.out.printf("It seems the socket is closed, interrupt Thread %s.%n", Thread.currentThread().getName());
+                    server.removeClient(clientId.toString());
                     Thread.currentThread().interrupt();
                 } 
             }

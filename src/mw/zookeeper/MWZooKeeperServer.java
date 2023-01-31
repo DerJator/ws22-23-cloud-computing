@@ -1,46 +1,82 @@
 package mw.zookeeper;
 
 import java.net.ServerSocket;
-import java.net.Socket;
+import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MWZooKeeperServer {
+/** Every ZKServer is a ZAB Callback object (TODO), read requests are delivered to the Thread-Worker,
+ write requests are automatically forwarded to the leader via ZAB, the leader creates a transaction which is delivered
+ to all replicas via ZAB. This transaction needs to be assigned to the right Thread / client (the one that received the original
+ request) and then the thread creates a response.
+ Each MWZKServer holds one object of ZKImpl with which the ZK logic is handled.
+ Server needs to remember clients that are connected by a unique ID.
+ */
 
+public class MWZooKeeperServer {
+    // Connection
     private ServerSocket serverSocket;
-    private static ExecutorService threadPool = Executors.newCachedThreadPool();
+    private int port;
+
+    // Thread information
+    public ExecutorService threadPool = Executors.newCachedThreadPool();
+    private MWZooKeeperCommunicationThread commThread;
+    private HashMap<String, MWZooKeeperClientWorker> clients;
+
+    // Zookeeper information
+    private boolean isLeader;
+    private MWZooKeeperImpl zookeeper;
+
     private boolean stopped = false;
 
-    public void startServer(int port) throws MWZooKeeperException {
+
+
+    public MWZooKeeperServer(int port){
+        this.isLeader = false;
+        this.port = port;
+        this.clients = new HashMap<>();
+        zookeeper = new MWZooKeeperImpl();
+    }
+
+    /**
+     * On startup, the server initializes a CommunicationThread to handle inbound first requests
+     */
+    public void startServer() throws MWZooKeeperException {
         try {
             serverSocket = new ServerSocket(port);
         } catch (Exception e) {
             throw new MWZooKeeperException(e.getMessage());
         }
 
-        MWZooKeeperClientWorker clientThread;
-        // Loop that waits for new client connection in each iteration
-        while(!this.stopped) {
-                System.out.println("[SERVER] Waiting for new client to request connection...");
-            try {
-                Socket clientSocket = serverSocket.accept();
-                System.out.println("[SERVER] Connected to client.");
-                clientSocket.setTcpNoDelay(true);
-                clientThread = new MWZooKeeperClientWorker(clientSocket);
-                threadPool.execute(clientThread);
-            } catch(Exception e) {
-                throw new MWZooKeeperException(e.getMessage());
-            }
-        }
-        System.out.println("[SERVER] The Thread Pool is shut down.");
-        threadPool.shutdown();
+        // Start Communication Thread
+        commThread = new MWZooKeeperCommunicationThread(this);
+        commThread.run();
     }
+
 
     public void stop(){
         this.stopped = true;
     }
 
-    public int checkPortFromString(String portString) {
+
+    /** Forward write requests to the leader, work on write requests locally */
+    public MWZooKeeperResponse handleRequest(MWZooKeeperRequest request){
+        MWZooKeeperResponse response;
+        if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
+            response = forwardRequest(request);
+        } else { // A read request, let this node work on it
+            response = zookeeper.processReadRequest(request);
+        }
+        return response;
+    }
+
+    public MWZooKeeperResponse forwardRequest(MWZooKeeperRequest request) {
+        // TODO: Implement forwarding to leader
+        return null;
+    }
+
+
+    public static int checkPortFromString(String portString) {
         int port = -1;
         try {
             port = Integer.parseInt(portString);
@@ -55,25 +91,46 @@ public class MWZooKeeperServer {
         return port;
     }
 
+
     public static void main(String[] args) {
         // Read cmd arguments
         if (args.length != 1) {
             System.err.println("Usage: MWZookeeperServer <Port>");
             System.exit(1);
         }
+
         // Get port from String
-        MWZooKeeperServer serverInstance = new MWZooKeeperServer();
-        int port = serverInstance.checkPortFromString(args[0]);
+        int port = MWZooKeeperServer.checkPortFromString(args[0]);
         if(port == -1) // The specified port was not valid
             return;
-        // Start server
+
+        // Create and start server
+        MWZooKeeperServer serverInstance = new MWZooKeeperServer(port);
         try {
             System.out.println("Starting server on port " + port);
-            serverInstance.startServer(port);
+            serverInstance.startServer();
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+    public ServerSocket getServerSocket(){
+        return this.serverSocket;
+    }
 
+    public void addClient(String id, MWZooKeeperClientWorker worker) {
+        this.clients.put(id, worker);
+    }
+
+    public void removeClient(String id) {
+        this.clients.remove(id);
+    }
+
+    public void setLeader(){
+        this.isLeader = true;
+    }
+
+
+    public void unsetLeader(){
+        this.isLeader = false;
+    }
 }
-
