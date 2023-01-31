@@ -4,15 +4,20 @@ import java.io.EOFException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
+import java.util.UUID;
 
 public class MWZooKeeperClientWorker implements Runnable {
     private final Socket client;
     private final ObjectOutputStream out;
     private final ObjectInputStream in;
+    private final MWZooKeeperServer server;
+    private final UUID clientId;
 
 
-    public MWZooKeeperClientWorker(Socket clientSocket) throws MWZooKeeperException{
+    public MWZooKeeperClientWorker(Socket clientSocket, MWZooKeeperServer server, UUID clientId) throws MWZooKeeperException{
         this.client = clientSocket;
+        this.server = server;
+        this.clientId = clientId;
         try {
             out = new ObjectOutputStream(clientSocket.getOutputStream());
             in = new ObjectInputStream(clientSocket.getInputStream());
@@ -23,6 +28,7 @@ public class MWZooKeeperClientWorker implements Runnable {
     }
     @Override
     public void run() {
+        MWZooKeeperResponse response;
         try {
             while (!Thread.currentThread().isInterrupted()) {
                 System.out.println("\t[SERVER-WORKER] Waiting for input...");
@@ -30,29 +36,17 @@ public class MWZooKeeperClientWorker implements Runnable {
                 try {
                     MWZooKeeperRequest request = (MWZooKeeperRequest) in.readObject();
                     System.out.println("Received request");
-                    handleRequest(request);
+                    response = server.handleRequest(request);
+                    out.writeObject(response);
                 } catch (EOFException e) {
                     System.out.printf("It seems the socket is closed, interrupt Thread %s.%n", Thread.currentThread().getName());
                     Thread.currentThread().interrupt();
-                }
+                } 
             }
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
             System.out.printf("\t[SERVER-WORKER] Thread %s successfully interrupted.%n", Thread.currentThread().getName());
-        }
-    }
-
-    public void handleRequest(MWZooKeeperRequest request) throws MWZooKeeperException{
-        // Handle request here
-        System.out.println("\t[SERVER-WORKER] At the moment, there is no real implementation to handle a request, only a test one.");
-        MWZooKeeperResponse response = new MWZooKeeperResponse();
-        response.setPath("/TESTPFAD");
-        try {
-            System.out.println("\t[SERVER-WORKER] Send test response");
-            out.writeObject(response);
-        } catch(Exception e){
-            throw new MWZooKeeperException(e.getMessage());
         }
     }
 }
