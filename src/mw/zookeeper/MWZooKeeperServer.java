@@ -1,12 +1,14 @@
 package mw.zookeeper;
 
-import org.apache.zookeeper.zab.Zab;
+import org.apache.zookeeper.zab.SingleZab;
 import org.apache.zookeeper.zab.ZabCallback;
 import org.apache.zookeeper.zab.ZabStatus;
 
+import java.io.IOException;
 import java.io.Serializable;
 import java.net.ServerSocket;
 import java.util.HashMap;
+import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,12 +33,21 @@ public class MWZooKeeperServer implements ZabCallback {
     // Zookeeper information
     private boolean isLeader;
     private MWZooKeeperImpl zookeeper;
+    private SingleZab zabNode;
 
     private boolean stopped = false;
 
 
 
-    public MWZooKeeperServer(int port){
+    public MWZooKeeperServer(int port) throws IOException, InterruptedException {
+        Properties zabProperties = new Properties();
+        zabProperties.setProperty("myid", String.valueOf(1));
+        zabProperties.setProperty("peer1", String.format("localhost:%d", port));
+        // TODO: add other peers if using replica
+
+        ZabCallback zabListener = this;
+        zabNode = new SingleZab(zabProperties, zabListener);
+
         this.isLeader = false;
         this.port = port;
         this.clients = new HashMap<>();
@@ -46,7 +57,8 @@ public class MWZooKeeperServer implements ZabCallback {
     /**
      * On startup, the server initializes a CommunicationThread to handle inbound first requests
      */
-    public void startServer() throws MWZooKeeperException {
+    public void startServer() throws MWZooKeeperException, IOException, InterruptedException {
+        zabNode.startup();
         try {
             serverSocket = new ServerSocket(port);
         } catch (Exception e) {
@@ -61,6 +73,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
     public void stop(){
         this.stopped = true;
+        zabNode.shutdown();
     }
 
 
@@ -68,16 +81,12 @@ public class MWZooKeeperServer implements ZabCallback {
     public MWZooKeeperResponse handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
-            response = forwardRequest(request);
+            zabNode.forwardRequest(request);
+            response = null;
         } else { // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
         }
         return response;
-    }
-
-    public MWZooKeeperResponse forwardRequest(MWZooKeeperRequest request) {
-        // TODO: Implement forwarding to leader
-        return null;
     }
 
 
@@ -97,7 +106,7 @@ public class MWZooKeeperServer implements ZabCallback {
     }
 
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException, InterruptedException {
         // Read cmd arguments
         if (args.length != 1) {
             System.err.println("Usage: MWZookeeperServer <Port>");
@@ -141,16 +150,21 @@ public class MWZooKeeperServer implements ZabCallback {
 
     @Override
     public void deliverTxn(Serializable txn, long zxid) {
-        // TODO: Delivery of the next ordered transaction
+        MWZooKeeperResponse response = zookeeper.applyTxn((MWZooKeeperTxn) txn, zxid);
+
     }
 
     @Override
     public void deliverRequest(Serializable request) {
-        // TODO: Delivery of a request forwarded to the requester
+        long zxid = zabNode.createZXID();
+        MWZooKeeperTxn txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
+        zabNode.proposeTxn(txn, zxid);
     }
 
     @Override
     public void status(ZabStatus status, String leader) {
         // TODO: Notification of changes in status
     }
+
+
 }
