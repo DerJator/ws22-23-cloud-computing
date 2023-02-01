@@ -99,7 +99,11 @@ public class MWZooKeeperImpl {
 		boolean recentlyDeleted = currentChanges.containsKey(path) && currentChanges.get(path) == null;
 		boolean keyIsEmpty = !currentChanges.containsKey(path)  && !confirmedData.containsKey(path);
 
-		if(operation == MWZooKeeperOperation.CREATE) { // TODO: Check if parent nodes exist!
+		if(operation == MWZooKeeperOperation.CREATE) {
+			String parentNode = path.replaceFirst("\\/[^\\/]+$", "");
+			if (!parentNode.equals("") && !confirmedData.containsKey(parentNode)) {
+				return false;
+			}
 			return recentlyDeleted || keyIsEmpty;
 		}
 
