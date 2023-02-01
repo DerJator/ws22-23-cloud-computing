@@ -1,11 +1,18 @@
 package mw.zookeeper;
 
+import org.apache.zookeeper.zab.SingleZab;
+import org.apache.zookeeper.zab.ZabCallback;
+import org.apache.zookeeper.zab.ZabStatus;
+
+import java.io.IOException;
+import java.io.Serializable;
 import java.net.ServerSocket;
 import java.util.HashMap;
+import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** TODO Every ZKServer is a ZAB Callback object
+/** Every ZKServer is a ZAB Callback object
  * read requests are handled by the local ZKImpl,
  write requests are automatically forwarded to the leader via ZAB, the leader creates a transaction which is delivered
  to all replicas via ZAB. This transaction needs to be assigned to the right Thread / client (the one that received the original
@@ -14,7 +21,7 @@ import java.util.concurrent.Executors;
  Server needs to remember clients that are connected by a unique ID.
  */
 
-public class MWZooKeeperServer {
+public class MWZooKeeperServer implements ZabCallback {
     // Connection
     private ServerSocket serverSocket;
     private int port;
@@ -27,12 +34,21 @@ public class MWZooKeeperServer {
     // Zookeeper information
     private boolean isLeader;
     private MWZooKeeperImpl zookeeper;
+    private SingleZab zabNode;
 
     private boolean stopped = false;
 
 
 
-    public MWZooKeeperServer(int port){
+    public MWZooKeeperServer(int port) throws IOException, InterruptedException {
+        Properties zabProperties = new Properties();
+        zabProperties.setProperty("myid", String.valueOf(1));
+        zabProperties.setProperty("peer1", String.format("localhost:%d", port));
+        // TODO: add other peers if using replica
+
+        ZabCallback zabListener = this;
+        zabNode = new SingleZab(zabProperties, zabListener);
+
         this.isLeader = false;
         this.port = port;
         this.clients = new HashMap<>();
@@ -42,7 +58,8 @@ public class MWZooKeeperServer {
     /**
      * On startup, the server initializes a CommunicationThread to handle inbound first requests
      */
-    public void startServer() throws MWZooKeeperException {
+    public void startServer() throws MWZooKeeperException, IOException, InterruptedException {
+        zabNode.startup();
         try {
             serverSocket = new ServerSocket(port);
         } catch (Exception e) {
@@ -57,6 +74,7 @@ public class MWZooKeeperServer {
 
     public void stop(){
         this.stopped = true;
+        zabNode.shutdown();
     }
 
 
@@ -64,16 +82,12 @@ public class MWZooKeeperServer {
     public MWZooKeeperResponse handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
-            response = forwardRequest(request);
+            zabNode.forwardRequest(request);
+            response = null;
         } else { // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
         }
         return response;
-    }
-
-    public MWZooKeeperResponse forwardRequest(MWZooKeeperRequest request) {
-        // TODO: Implement forwarding to leader
-        return null;
     }
 
 
@@ -93,7 +107,7 @@ public class MWZooKeeperServer {
     }
 
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException, InterruptedException {
         // Read cmd arguments
         if (args.length != 1) {
             System.err.println("Usage: MWZookeeperServer <Port>");
@@ -134,4 +148,24 @@ public class MWZooKeeperServer {
     public void unsetLeader(){
         this.isLeader = false;
     }
+
+    @Override
+    public void deliverTxn(Serializable txn, long zxid) {
+        MWZooKeeperResponse response = zookeeper.applyTxn((MWZooKeeperTxn) txn, zxid);
+
+    }
+
+    @Override
+    public void deliverRequest(Serializable request) {
+        long zxid = zabNode.createZXID();
+        MWZooKeeperTxn txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
+        zabNode.proposeTxn(txn, zxid);
+    }
+
+    @Override
+    public void status(ZabStatus status, String leader) {
+        // TODO: Notification of changes in status
+    }
+
+
 }
