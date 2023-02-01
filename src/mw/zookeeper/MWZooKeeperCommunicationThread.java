@@ -28,8 +28,8 @@ public class MWZooKeeperCommunicationThread implements Runnable{
 
                 // Create new Thread Worker for new client
                 clientThread = new MWZooKeeperClientWorker(clientSocket, server, clientId);
-                server.threadPool.execute(clientThread);
                 server.addClient(String.valueOf(clientId), clientThread);
+                server.threadPool.execute(clientThread);
             } catch(Exception e) {
                 System.out.println(e.getMessage());
             }
