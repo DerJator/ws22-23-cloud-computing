@@ -34,6 +34,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
     // Zookeeper information
     private boolean isLeader;
+    private ZabStatus status;
     private MWZooKeeperImpl zookeeper;
     private SingleZab zabNode;
 
@@ -79,7 +80,7 @@ public class MWZooKeeperServer implements ZabCallback {
     }
 
 
-    /** Forward write requests to the leader, work on write requests locally */
+    /** Forward write requests to the leader, work on read requests locally */
     public void handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
 
@@ -171,7 +172,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
     @Override
     public void status(ZabStatus status, String leader) {
-        // TODO: Notification of changes in status
+        this.status = status;
     }
 
 
