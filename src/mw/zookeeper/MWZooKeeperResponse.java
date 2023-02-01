@@ -1,6 +1,7 @@
 package mw.zookeeper;
 
 import java.io.Serializable;
+import java.util.UUID;
 
 
 /**
@@ -12,6 +13,7 @@ public class MWZooKeeperResponse implements Serializable {
 	private byte[] data;
 	private MWZooKeeperStat stat;
 	private MWZooKeeperException exception;
+	private UUID clientID;
 
 
 	public MWZooKeeperResponse() {
@@ -19,16 +21,26 @@ public class MWZooKeeperResponse implements Serializable {
 		this.data = null;
 		this.stat = null;
 		this.exception = null;
+		this.clientID = null;
 	}
 
 
-	public MWZooKeeperResponse(String path, byte[] data, MWZooKeeperStat stat, MWZooKeeperException exception) {
+	public MWZooKeeperResponse(String path, byte[] data, MWZooKeeperStat stat, MWZooKeeperException exception, UUID id) {
 		this.path = path;
 		this.data = data;
 		this.stat = stat;
 		this.exception = exception;
+		this.clientID = id;
 	}
-	
+
+
+	public void setClientID(UUID clientID) {
+		this.clientID = clientID;
+	}
+
+	public UUID getClientID() {
+		return clientID;
+	}
 
 	public void setPath(String path) {
 		this.path = path;

@@ -2,6 +2,7 @@ package mw.zookeeper;
 
 import java.io.Serializable;
 import java.util.HashMap;
+import java.util.UUID;
 
 
 public class MWZooKeeperTxn implements Serializable {
@@ -12,8 +13,9 @@ public class MWZooKeeperTxn implements Serializable {
     private final byte[] data;
     private final long zxid;
     private final int version;
+    private final UUID clientID;
 
-    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data, int version, long zxid) {
+    public MWZooKeeperTxn(MWZooKeeperOperation type, String path, byte[] data, int version, long zxid, UUID clientID) {
         if((type == MWZooKeeperOperation.CREATE || type == MWZooKeeperOperation.SET_DATA) && data == null) {
             System.err.println("Create and set data cannot be used with null data.");
             this.transactionType = MWZooKeeperOperation.ERROR;
@@ -24,6 +26,7 @@ public class MWZooKeeperTxn implements Serializable {
         this.data = data;
         this.version = version;
         this.zxid = zxid;
+        this.clientID = clientID;
     }
 
     public MWZooKeeperOperation getTransactionType() {
@@ -40,5 +43,9 @@ public class MWZooKeeperTxn implements Serializable {
 
     public int getVersion() {
         return version;
+    }
+
+    public UUID getClientID() {
+        return clientID;
     }
 }

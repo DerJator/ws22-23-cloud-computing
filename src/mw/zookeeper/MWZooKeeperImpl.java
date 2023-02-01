@@ -1,6 +1,7 @@
 package mw.zookeeper;
 
 import java.util.HashMap;
+import java.util.UUID;
 
 public class MWZooKeeperImpl {
 
@@ -34,6 +35,7 @@ public class MWZooKeeperImpl {
 		response.setPath(request.getPath());
 		response.setData(localData);
 		response.setStat(state);
+		response.setClientID(request.getClientId());
 
 		return response;
 	}
@@ -46,8 +48,10 @@ public class MWZooKeeperImpl {
 	 */
 	public MWZooKeeperTxn processWriteRequest(MWZooKeeperRequest request, long zxid) {
 		// Check for version
-		if (request.getVersion() != this.state.getVersion() && request.getVersion() != -1)
-			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(), this.state.getVersion(), zxid);
+		if (request.getVersion() != this.state.getVersion() && request.getVersion() != -1) {
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(),
+					                  this.state.getVersion(), zxid, request.getClientId());
+		}
 
 		// Check if execution of operation can be done or if the state forbids it
 		MWZooKeeperOperation operation = request.getOperation();
@@ -58,7 +62,7 @@ public class MWZooKeeperImpl {
 		// For DELETE, this sets the data entry in the node to null
 		currentChanges.put(request.getPath(), request.getData());
 
-		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), request.getVersion(), zxid);
+		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), request.getVersion(), zxid, request.getClientId());
 	}
 
 
@@ -71,11 +75,11 @@ public class MWZooKeeperImpl {
 
 		// Check for version and error transaction
 		if (!(txn.getVersion() == -1 || txn.getVersion() == this.state.getVersion()))
-			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Versions did not match"));
+			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Versions did not match"), txn.getClientID());
 		if(transactionType == MWZooKeeperOperation.ERROR) {
 			MWZooKeeperException exception =
 					new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
-			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, exception);
+			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, exception, txn.getClientID());
 		}
 
 		// Apply the transaction to the confirmed data and remove the changes from current changes

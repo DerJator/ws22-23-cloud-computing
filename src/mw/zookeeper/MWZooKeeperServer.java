@@ -9,6 +9,7 @@ import java.io.Serializable;
 import java.net.ServerSocket;
 import java.util.HashMap;
 import java.util.Properties;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -79,15 +80,18 @@ public class MWZooKeeperServer implements ZabCallback {
 
 
     /** Forward write requests to the leader, work on write requests locally */
-    public MWZooKeeperResponse handleRequest(MWZooKeeperRequest request){
+    public void handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
+
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
             zabNode.forwardRequest(request);
-            response = null;
         } else { // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
+            UUID clientID = request.getClientId();
+            MWZooKeeperClientWorker client = clients.get(clientID.toString());
+            if(client != null)
+                client.returnResponse(response);// TODO: Interrupt Thread
         }
-        return response;
     }
 
 
@@ -152,7 +156,10 @@ public class MWZooKeeperServer implements ZabCallback {
     @Override
     public void deliverTxn(Serializable txn, long zxid) {
         MWZooKeeperResponse response = zookeeper.applyTxn((MWZooKeeperTxn) txn, zxid);
-
+        UUID clientID = response.getClientID();
+        MWZooKeeperClientWorker client = clients.get(clientID);
+        if(client != null)
+            client.returnResponse(response); // TODO: Interrupt Thread
     }
 
     @Override

@@ -31,6 +31,10 @@ public class MWZooKeeperRequest implements Serializable {
 		this.clientId = id;
 	}
 
+	public UUID getClientId(){
+		return this.clientId;
+	}
+
 	public MWZooKeeperOperation getOperation() {
 		return operation;
 	}
