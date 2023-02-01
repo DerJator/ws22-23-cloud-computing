@@ -5,10 +5,11 @@ import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Every ZKServer is a ZAB Callback object (TODO), read requests are delivered to the Thread-Worker,
+/** TODO Every ZKServer is a ZAB Callback object
+ * read requests are handled by the local ZKImpl,
  write requests are automatically forwarded to the leader via ZAB, the leader creates a transaction which is delivered
  to all replicas via ZAB. This transaction needs to be assigned to the right Thread / client (the one that received the original
- request) and then the thread creates a response.
+ request) and then the thread sends the response.
  Each MWZKServer holds one object of ZKImpl with which the ZK logic is handled.
  Server needs to remember clients that are connected by a unique ID.
  */

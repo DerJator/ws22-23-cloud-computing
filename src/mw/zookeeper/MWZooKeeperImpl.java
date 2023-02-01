@@ -86,7 +86,7 @@ public class MWZooKeeperImpl {
 		}
 		if(isLeader)
 			currentChanges.remove(path);
-		this.state.incrVersion();
+		this.state.incrVersion(); // TODO: Maybe certain version numbers ought to be set
 		this.state.setLastModifiedZXID(zxid);
 		response.setStat(this.state);
 
