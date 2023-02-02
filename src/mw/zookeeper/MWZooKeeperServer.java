@@ -1,25 +1,33 @@
 package mw.zookeeper;
 
-import org.apache.zookeeper.zab.SingleZab;
-import org.apache.zookeeper.zab.ZabCallback;
-import org.apache.zookeeper.zab.ZabStatus;
-
+import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.util.HashMap;
 import java.util.Properties;
+import java.util.Scanner;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Every ZKServer is a ZAB Callback object
- * read requests are handled by the local ZKImpl,
- write requests are automatically forwarded to the leader via ZAB, the leader creates a transaction which is delivered
- to all replicas via ZAB. This transaction needs to be assigned to the right Thread / client (the one that received the original
- request) and then the thread sends the response.
- Each MWZKServer holds one object of ZKImpl with which the ZK logic is handled.
- Server needs to remember clients that are connected by a unique ID.
+import org.apache.zookeeper.zab.MultiZab;
+import org.apache.zookeeper.zab.Zab;
+import org.apache.zookeeper.zab.ZabCallback;
+import org.apache.zookeeper.zab.ZabStatus;
+
+/**
+ * Every ZKServer is a ZAB Callback object, read requests are delivered to the
+ * Thread-Worker,
+ * write requests are automatically forwarded to the leader via ZAB, the leader
+ * creates a transaction which is delivered
+ * to all replicas via ZAB. This transaction needs to be assigned to the right
+ * Thread / client (the one that received the original
+ * request) and then the thread creates a response.
+ * Each MWZKServer holds one object of ZKImpl with which the ZK logic is
+ * handled.
+ * Server needs to remember clients that are connected by a unique ID.
  */
 
 public class MWZooKeeperServer implements ZabCallback {
@@ -36,20 +44,32 @@ public class MWZooKeeperServer implements ZabCallback {
     private boolean isLeader;
     private ZabStatus status;
     private MWZooKeeperImpl zookeeper;
-    private SingleZab zabNode;
+    private Zab zabNode;
 
     private boolean stopped = false;
 
-
-
     public MWZooKeeperServer(int port) throws IOException, InterruptedException {
         Properties zabProperties = new Properties();
-        zabProperties.setProperty("myid", String.valueOf(1));
-        zabProperties.setProperty("peer1", String.format("localhost:%d", port));
-        // TODO: add other peers if using replica
 
-        ZabCallback zabListener = this;
-        zabNode = new SingleZab(zabProperties, zabListener);
+        String myHostname = InetAddress.getLocalHost().getCanonicalHostName();
+        Scanner scanner = new Scanner(new File("./zookeeper-replica-addresses.txt"));
+        while (scanner.hasNextLine()) {
+            String line = scanner.nextLine();
+            if (line.isBlank())
+                continue;
+
+            String[] lineFields = line.split(" ");
+            int id = Integer.parseInt(lineFields[0]);
+            String hostname = lineFields[1];
+            int replicaPort = Integer.parseInt(lineFields[2]);
+
+            if (hostname.equals(myHostname)) {
+                zabProperties.setProperty("myid", String.valueOf(id));
+            }
+            zabProperties.setProperty("peer" + id, String.format("%s:%d", hostname, replicaPort));
+        }
+        scanner.close();
+        zabNode = new MultiZab(zabProperties, this);
 
         this.isLeader = false;
         this.port = port;
@@ -58,7 +78,8 @@ public class MWZooKeeperServer implements ZabCallback {
     }
 
     /**
-     * On startup, the server initializes a CommunicationThread to handle inbound first requests
+     * On startup, the server initializes a CommunicationThread to handle inbound
+     * first requests
      */
     public void startServer() throws MWZooKeeperException, IOException, InterruptedException {
         zabNode.startup();
@@ -73,19 +94,17 @@ public class MWZooKeeperServer implements ZabCallback {
         commThread.run();
     }
 
-
-    public void stop(){
+    public void stop() {
         this.stopped = true;
         zabNode.shutdown();
     }
 
-
     /** Forward write requests to the leader, work on read requests locally */
     public void handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
-
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
             zabNode.forwardRequest(request);
+            response = null;
         } else { // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
             UUID clientID = request.getClientId();
@@ -104,13 +123,12 @@ public class MWZooKeeperServer implements ZabCallback {
             System.err.println("The port must be a number with 5 digits");
             return -1;
         }
-        if(!(port / 1e4 >= 1 && port / 1e5 < 1)) {
+        if (!(port / 1e4 >= 1 && port / 1e5 < 1)) {
             System.err.println("The port must be a 5-digit number");
             return -1;
         }
         return port;
     }
-
 
     public static void main(String[] args) throws IOException, InterruptedException {
         // Read cmd arguments
@@ -121,7 +139,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
         // Get port from String
         int port = MWZooKeeperServer.checkPortFromString(args[0]);
-        if(port == -1) // The specified port was not valid
+        if (port == -1) // The specified port was not valid
             return;
 
         // Create and start server
@@ -133,7 +151,8 @@ public class MWZooKeeperServer implements ZabCallback {
             e.printStackTrace();
         }
     }
-    public ServerSocket getServerSocket(){
+
+    public ServerSocket getServerSocket() {
         return this.serverSocket;
     }
 
@@ -145,12 +164,11 @@ public class MWZooKeeperServer implements ZabCallback {
         this.clients.remove(id);
     }
 
-    public void setLeader(){
+    public void setLeader() {
         this.isLeader = true;
     }
 
-
-    public void unsetLeader(){
+    public void unsetLeader() {
         this.isLeader = false;
     }
 
