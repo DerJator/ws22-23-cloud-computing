@@ -104,7 +104,6 @@ public class MWZooKeeperServer implements ZabCallback {
         MWZooKeeperResponse response;
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
             zabNode.forwardRequest(request);
-            response = null;
         } else { // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
             UUID clientID = request.getClientId();
@@ -192,6 +191,5 @@ public class MWZooKeeperServer implements ZabCallback {
     public void status(ZabStatus status, String leader) {
         this.status = status;
     }
-
 
 }
