@@ -102,14 +102,21 @@ public class MWZooKeeperServer implements ZabCallback {
     /** Forward write requests to the leader, work on read requests locally */
     public void handleRequest(MWZooKeeperRequest request){
         MWZooKeeperResponse response;
-        if(request.getOperation() != MWZooKeeperOperation.GET_DATA) { // A write request, forward request to leader
+        if(request.getOperation() != MWZooKeeperOperation.GET_DATA && this.status != ZabStatus.LEADING) {
+            // A write request, forward request to leader
             zabNode.forwardRequest(request);
-        } else { // A read request, let this node work on it
+        } else if (request.getOperation() != MWZooKeeperOperation.GET_DATA){
+            // A write request and this node is leading, process request
+            long zxid = zabNode.createZXID();
+            MWZooKeeperTxn txn = zookeeper.processWriteRequest(request, zxid);
+            zabNode.proposeTxn(txn, zxid);
+        } else {
+            // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
             UUID clientID = request.getClientId();
             MWZooKeeperClientWorker client = clients.get(clientID.toString());
             if(client != null)
-                client.returnResponse(response);// TODO: Interrupt Thread
+                client.returnResponse(response);    // TODO: Interrupt Thread
         }
     }
 
