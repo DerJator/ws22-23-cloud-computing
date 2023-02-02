@@ -55,8 +55,6 @@ public class MWZooKeeperImpl {
 
 		// Check if execution of operation can be done or if the state forbids it
 		MWZooKeeperOperation operation = request.getOperation();
-		if(!checkForValidData(operation, request.getPath()))
-			operation = MWZooKeeperOperation.ERROR;
 
 		// Write changes in currentChanges
 		// For DELETE, this sets the data entry in the node to null
@@ -81,6 +79,9 @@ public class MWZooKeeperImpl {
 					new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
 			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, exception, txn.getClientID());
 		}
+		if(!checkForValidData(txn.getTransactionType(), path)) {
+			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Transaction is not applicable on current state."), txn.getClientID());
+		}
 
 		// Apply the transaction to the confirmed data and remove the changes from current changes
 		if(transactionType == MWZooKeeperOperation.DELETE) {
@@ -99,20 +100,14 @@ public class MWZooKeeperImpl {
 
 
 	public boolean checkForValidData(MWZooKeeperOperation operation, String path) {
-		// For CREATE, check if key has already been created or recently deleted
-		boolean recentlyDeleted = currentChanges.containsKey(path) && currentChanges.get(path) == null;
-		boolean keyIsEmpty = !currentChanges.containsKey(path)  && !confirmedData.containsKey(path);
-
+		boolean keyIsEmpty = !confirmedData.containsKey(path);
 		if(operation == MWZooKeeperOperation.CREATE) {
 			String parentNode = path.replaceFirst("\\/[^\\/]+$", "");
-			if (!parentNode.equals("") && !confirmedData.containsKey(parentNode)) {
-				return false;
-			}
-			return recentlyDeleted || keyIsEmpty;
+			return (confirmedData.containsKey(parentNode) || parentNode.equals("")) && keyIsEmpty;
 		}
 
 		// For (DELETE or SET_DATA) Check if there is an existing key to change/delete the value to
-		return !recentlyDeleted && !keyIsEmpty;
+		return !keyIsEmpty;
 	}
 
 

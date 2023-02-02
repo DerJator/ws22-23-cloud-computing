@@ -39,6 +39,7 @@ public class MWZooKeeperServer implements ZabCallback {
     public ExecutorService threadPool = Executors.newCachedThreadPool();
     private MWZooKeeperCommunicationThread commThread;
     private HashMap<String, MWZooKeeperClientWorker> clients;
+    private HashMap<String, Thread> workerThreads;
 
     // Zookeeper information
     private boolean isLeader;
@@ -74,6 +75,7 @@ public class MWZooKeeperServer implements ZabCallback {
         this.isLeader = false;
         this.port = port;
         this.clients = new HashMap<>();
+        this.workerThreads = new HashMap<>();
         zookeeper = new MWZooKeeperImpl();
     }
 
@@ -159,6 +161,14 @@ public class MWZooKeeperServer implements ZabCallback {
         this.clients.put(id, worker);
     }
 
+    public void addWorkerThread(String id, Thread worker) {
+        workerThreads.put(id, worker);
+    }
+
+    public void removeWorkerThread(String id) {
+        workerThreads.remove(id);
+    }
+
     public void removeClient(String id) {
         this.clients.remove(id);
     }
@@ -175,9 +185,13 @@ public class MWZooKeeperServer implements ZabCallback {
     public void deliverTxn(Serializable txn, long zxid) {
         MWZooKeeperResponse response = zookeeper.applyTxn((MWZooKeeperTxn) txn, zxid);
         UUID clientID = response.getClientID();
-        MWZooKeeperClientWorker client = clients.get(clientID);
-        if(client != null)
-            client.returnResponse(response); // TODO: Interrupt Thread
+        MWZooKeeperClientWorker client = clients.get(clientID.toString());
+        if(client != null) {
+            client.cachedResponse = response;
+            client.getThread().interrupt();
+        } else {
+            System.err.println("Error: client is null");
+        }
     }
 
     @Override
