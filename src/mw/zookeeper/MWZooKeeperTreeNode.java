@@ -13,20 +13,72 @@ public class MWZooKeeperTreeNode {
     private byte[] data;
     private MWZooKeeperStat metadata;
 
+    // for managing the write ahead log
+    private boolean confirmed;
+    private MWZooKeeperTreeNode walAlternative;
+    public static final MWZooKeeperTreeNode DELETED = new MWZooKeeperTreeNode();
+
     public MWZooKeeperTreeNode() {
         this.children = new HashMap<>();
+        this.metadata = new MWZooKeeperStat();
+        this.metadata.setLastModifiedTime(System.currentTimeMillis());
+        this.confirmed = false;
     }
+
+    // public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
+    // }
 
     public MWZooKeeperTreeNode add(String path) {
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
-        if (child != null && splitpath.length != 2)
+
+        if (child != null && child.isConfirmed() && splitpath.length != 2)
             return null;
 
         if (child == null) {
             if (this.ephemeral)
                 return null;
 
+            child = new MWZooKeeperTreeNode();
+            children.put(splitpath[0], child);
+        }
+
+        child.confirm();
+
+        if (splitpath.length != 2)
+            return child;
+        else
+            return child.add(splitpath[1]);
+    }
+
+    public MWZooKeeperTreeNode addUnconfirmed(String path) {
+        if (this.walAlternative != null) {
+            if (this.walAlternative == DELETED) {
+                this.walAlternative = new MWZooKeeperTreeNode();
+            }
+
+            return this.walAlternative.addUnconfirmed(path);
+        }
+
+        if (this.ephemeral)
+            return null;
+
+        String[] splitpath = path.split("/", 2);
+        MWZooKeeperTreeNode child = children.get(splitpath[0]);
+        boolean childExisted = (child != null) ? true : false;
+        if (childExisted && child.walAlternative != null) {
+            if (child.walAlternative == DELETED) {
+                child.walAlternative = new MWZooKeeperTreeNode();
+                childExisted = false;
+            }
+
+            child = child.walAlternative;
+        }
+
+        if (childExisted && splitpath.length != 2)
+            return null;
+
+        if (child == null) {
             child = new MWZooKeeperTreeNode();
             children.put(splitpath[0], child);
         }
@@ -64,8 +116,8 @@ public class MWZooKeeperTreeNode {
     }
 
     public void dump(BufferedWriter bw, int nodeID, String name) throws IOException {
-        bw.write(String.format("\tnode_%d [label=\"%s\\nephemeral: %b\"];\n", nodeID, name, ephemeral));
-        bw.flush();
+        bw.write(String.format("\tnode_%d [label=\"%s\\nconfirmed: %b\\nephemeral: %b\"];\n", nodeID, name, confirmed,
+                ephemeral));
 
         for (String child : children.keySet()) {
             int childID = ++MWZooKeeperTree.nodeID;
@@ -92,5 +144,21 @@ public class MWZooKeeperTreeNode {
 
     public MWZooKeeperStat getMetadata() {
         return this.metadata;
+    }
+
+    public void confirm() {
+        this.confirmed = true;
+    }
+
+    public boolean isConfirmed() {
+        return this.confirmed;
+    }
+
+    public MWZooKeeperTreeNode getWalAlternative() {
+        return walAlternative;
+    }
+
+    public void setWalAlternative(MWZooKeeperTreeNode walAlternative) {
+        this.walAlternative = walAlternative;
     }
 }

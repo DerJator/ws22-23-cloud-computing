@@ -3,10 +3,14 @@ package mw.zookeeper;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MWZooKeeperTree {
+    // root node of the tree
     private MWZooKeeperTreeNode root;
 
+    // only used for dump
     public static int nodeID = 0;
 
     public MWZooKeeperTree() {
@@ -17,15 +21,39 @@ public class MWZooKeeperTree {
         if (path.charAt(0) == '/')
             path = path.substring(1);
         if (path.isEmpty()) {
+            if (root != null && root.isConfirmed())
+                return null;
+
+            if (root == null)
+                root = new MWZooKeeperTreeNode();
+            root.confirm();
+            return root;
+        }
+
+        return root.add(path);
+    }
+
+    public MWZooKeeperTreeNode add(String path, boolean wal) {
+        if (!wal)
+            return add(path);
+
+        if (path.charAt(0) == '/')
+            path = path.substring(1);
+        if (path.isEmpty()) {
             if (root == null) {
                 root = new MWZooKeeperTreeNode();
                 return root;
             } else {
-                return null;
+                if (root.getWalAlternative() == MWZooKeeperTreeNode.DELETED) {
+                    root.setWalAlternative(new MWZooKeeperTreeNode());
+                    return root.getWalAlternative();
+                } else {
+                    return null;
+                }
             }
         }
 
-        return root.add(path);
+        return root.addUnconfirmed(path);
     }
 
     public MWZooKeeperTreeNode get(String path) {
@@ -35,6 +63,13 @@ public class MWZooKeeperTree {
             return root;
 
         return root.get(path);
+    }
+
+    public MWZooKeeperTreeNode get(String path, boolean wal) {
+        if (!wal)
+            return get(path);
+
+        return null;
     }
 
     public boolean remove(String path) {
@@ -52,6 +87,13 @@ public class MWZooKeeperTree {
         return root.remove(path);
     }
 
+    public boolean remove(String path, boolean wal) {
+        if (!wal)
+            return remove(path);
+
+        return false;
+    }
+
     public void dump(String file) throws IOException {
         BufferedWriter bw = new BufferedWriter(new FileWriter(file));
 
@@ -64,5 +106,12 @@ public class MWZooKeeperTree {
         bw.write("}");
         bw.flush();
         bw.close();
+    }
+
+    public void dump(String file, boolean wal) throws IOException {
+        if (!wal)
+            dump(file);
+
+        return;
     }
 }

@@ -12,7 +12,11 @@ public class MWZooKeeperTreeTester {
     public static boolean processCommand(String[] args) {
         switch (args[0]) {
             case "add": {
-                MWZooKeeperTreeNode node = tree.add(args[1]);
+                MWZooKeeperTreeNode node;
+                if (args.length == 3)
+                    node = tree.add(args[1], Boolean.parseBoolean(args[2]));
+                else
+                    node = tree.add(args[1]);
                 System.out.println(node);
                 break;
             }
