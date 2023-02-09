@@ -18,10 +18,13 @@ run-zookeeper-impl-test: $(DIR_OUT)/mw/zookeeper/MWZooKeeperImplTest.class
 	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeperImplTest
 
 run-zookeeper-client: $(DIR_OUT)/mw/zookeeper/MWZooKeeper.class
-	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeper $(ARGS)	
+	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeper $(ARGS)
 
 run-zookeeper-server: $(DIR_OUT)/mw/zookeeper/MWZooKeeperServer.class
 	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeperServer $(ARGS)
+
+run-zookeeper-tree: clean $(DIR_OUT)/mw/zookeeper/MWZooKeeperTreeTester.class
+	java -classpath $(CLASSPATH) mw.zookeeper.MWZooKeeperTreeTester $(ARGS)
 
 # run-mapreduce: all $(DIR_OUT)/mw/mapreduce/MWMapReduce.class
 # 	java -classpath $(CLASSPATH) mw.mapreduce.MWMapReduce $(ARGS)

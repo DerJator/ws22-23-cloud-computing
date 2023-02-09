@@ -1,5 +1,7 @@
 package mw.zookeeper;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -57,6 +59,17 @@ public class MWZooKeeperTreeNode {
             --this.childCount;
         } else {
             child.remove(splitpath[1]);
+        }
+    }
+
+    public void dump(BufferedWriter bw, int nodeID, String name) throws IOException {
+        bw.write(String.format("\tnode_%d [label=\"%s\"];\n", nodeID, name));
+        bw.flush();
+
+        for (String child : children.keySet()) {
+            int childID = ++MWZooKeeperTree.nodeID;
+            children.get(child).dump(bw, childID, child);
+            bw.write(String.format("\tnode_%d -> node_%d;\n", nodeID, childID));
         }
     }
 }
