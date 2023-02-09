@@ -53,6 +53,9 @@ public class MWZooKeeperTreeNode {
             return false;
 
         if (splitpath.length != 2) {
+            if (child.getChildCount() != 0)
+                return false;
+
             children.remove(splitpath[0]);
             return true;
         } else {
@@ -61,7 +64,7 @@ public class MWZooKeeperTreeNode {
     }
 
     public void dump(BufferedWriter bw, int nodeID, String name) throws IOException {
-        bw.write(String.format("\tnode_%d [label=\"%s\"];\n", nodeID, name));
+        bw.write(String.format("\tnode_%d [label=\"%s\\nephemeral: %b\"];\n", nodeID, name, ephemeral));
         bw.flush();
 
         for (String child : children.keySet()) {

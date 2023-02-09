@@ -11,16 +11,22 @@ public class MWZooKeeperTreeTester {
 
     public static boolean processCommand(String[] args) {
         switch (args[0]) {
-            case "add":
-                tree.add(args[1]);
+            case "add": {
+                MWZooKeeperTreeNode node = tree.add(args[1]);
+                System.out.println(node);
                 break;
-            case "remove":
-                tree.remove(args[1]);
+            }
+            case "remove": {
+                boolean removed = tree.remove(args[1]);
+                System.out.println(removed);
                 break;
-            case "get":
-                tree.get(args[1]);
+            }
+            case "get": {
+                MWZooKeeperTreeNode node = tree.get(args[1]);
+                System.out.println(node);
                 break;
-            case "dump":
+            }
+            case "dump": {
                 try {
                     if (args.length < 2)
                         tree.dump("dump.dot");
@@ -30,6 +36,7 @@ public class MWZooKeeperTreeTester {
                     e.printStackTrace();
                 }
                 break;
+            }
             case "q":
             case "quit":
             case "exit":

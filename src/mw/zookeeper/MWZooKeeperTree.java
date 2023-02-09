@@ -58,7 +58,8 @@ public class MWZooKeeperTree {
         bw.write("digraph G {\n\tgraph [ordering=\"out\"];\n");
 
         nodeID = 0;
-        root.dump(bw, nodeID, "/");
+        if (root != null)
+            root.dump(bw, nodeID, "/");
 
         bw.write("}");
         bw.flush();
