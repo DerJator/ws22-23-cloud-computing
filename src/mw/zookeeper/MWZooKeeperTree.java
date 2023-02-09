@@ -1,7 +1,17 @@
 package mw.zookeeper;
 
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.IOException;
+
 public class MWZooKeeperTree {
     private MWZooKeeperTreeNode root;
+
+    public static int nodeID = 0;
+
+    public MWZooKeeperTree() {
+        root = new MWZooKeeperTreeNode();
+    }
 
     public MWZooKeeperTreeNode add(String path) {
         if (path.charAt(0) == '/')
@@ -30,5 +40,18 @@ public class MWZooKeeperTree {
             return;
 
         root.remove(path);
+    }
+
+    public void dump(String file) throws IOException {
+        BufferedWriter bw = new BufferedWriter(new FileWriter(file));
+
+        bw.write("digraph G {\n\tgraph [ordering=\"out\"];\n");
+
+        nodeID = 0;
+        root.dump(bw, nodeID, "/");
+
+        bw.write("}");
+        bw.flush();
+        bw.close();
     }
 }
