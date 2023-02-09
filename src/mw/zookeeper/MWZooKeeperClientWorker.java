@@ -12,7 +12,7 @@ public class MWZooKeeperClientWorker implements Runnable {
     private final ObjectInputStream in;
     private final MWZooKeeperServer server;
     private final UUID clientId;
-    private MWZooKeeperResponse cachedResponse;
+    public volatile MWZooKeeperResponse cachedResponse;
 
 
     public MWZooKeeperClientWorker(Socket clientSocket, MWZooKeeperServer server, UUID clientId) throws MWZooKeeperException{
@@ -50,6 +50,7 @@ public class MWZooKeeperClientWorker implements Runnable {
                 } catch (EOFException e) {
                     System.out.printf("\t[SERVER-WORKER] It seems the socket is closed, interrupt Thread %s.%n", Thread.currentThread().getName());
                     server.removeClient(clientId.toString());
+                    server.removeWorkerThread(clientId.toString());
                     break;
                 } 
             }
@@ -60,6 +61,10 @@ public class MWZooKeeperClientWorker implements Runnable {
         }
     }
 
+
+    public Thread getThread(){
+        return Thread.currentThread();
+    }
 
     // TODO: I don't know if this method gets executed if the Thread is sleeping
     public void returnResponse(MWZooKeeperResponse response) {
