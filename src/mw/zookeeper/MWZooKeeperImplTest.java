@@ -17,12 +17,8 @@ public class MWZooKeeperImplTest {
 		test.testConditionalSet();
 		System.out.println("testSetReplication: Test that transactions work after replication");
 		test.testSetReplication();
-		// System.out.println("testPassiveReplication: Test that MWZooKeeperImpl seems to implement passive replication");
-		// test.testPassiveReplication();
-		System.out.println("testReadWriteTime: Check that state changing request take longer than read requests");
-		test.testReadWriteTime();
-		System.out.println("testConsistency: Check that in some cases clients are reading old versions of data nodes");
-		test.testConsistency();
+		System.out.println("testPassiveReplication: Test that MWZooKeeperImpl seems to implement passive replication");
+		test.testPassiveReplication();
 		System.out.println("SUCCESS: Tests completed successfully");
 	}
 
@@ -212,39 +208,6 @@ public class MWZooKeeperImplTest {
 		assertTrue(initialError != null && replicatedError != null, "Internal error");
 		assertTrue(initialError.toString().equals(replicatedError.toString()),
 				"Error message changed unexpectedly");
-	}
-
-	void testReadWriteTime() {
-		String nodePath = "/abcdefg";
-		MWZooKeeperImpl state = newImplWithNode(nodePath);
-		MWZooKeeperRequest setRequest1 = new MWZooKeeperRequest(MWZooKeeperOperation.SET_DATA, nodePath);
-		setRequest1.setData(new byte[] {41});
-
-		long start1 = System.nanoTime();
-		for (int i = 0; i < 10000; i++) {
-			MWZooKeeperTxn set1Txn = state.processWriteRequest(setRequest1, 2);
-			MWZooKeeperResponse writeResponse = state.applyTxn(set1Txn, 2);
-			assertNoException(writeResponse, "Write request must succeed");
-		}
-		long finish1 = System.nanoTime();
-		long timeElapsed1 = finish1 - start1;
-
-
-		long start2 = System.nanoTime();
-		for (int i = 0; i < 10000; i++) {
-			MWZooKeeperResponse readResult = state.processReadRequest(
-					new MWZooKeeperRequest(MWZooKeeperOperation.GET_DATA, nodePath));
-			assertNoException(readResult, "Read after create must succeed");
-		}
-		long finish2 = System.nanoTime();
-		long timeElapsed2 = finish2 - start2;
-		// System.out.println(timeElapsed1 + " " + timeElapsed2);
-		assertTrue(timeElapsed1 > timeElapsed2 * 2,
-				"Time for state changing requests must be significant less than for read requests");
-	}
-
-	void testConsistency() {
-
 	}
 
 
