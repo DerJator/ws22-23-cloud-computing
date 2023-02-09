@@ -10,10 +10,8 @@ public class MWZooKeeperTreeNode {
     private final Map<String, MWZooKeeperTreeNode> children;
     private boolean ephemeral;
     private String ephemeralOwner;
-    private int creationTime;
-    private int lastModifiedTime;
-    private int version;
-    private int size;
+    private byte[] data;
+    private MWZooKeeperStat metadata;
 
     public MWZooKeeperTreeNode() {
         this.children = new HashMap<>();
@@ -75,5 +73,21 @@ public class MWZooKeeperTreeNode {
 
     public int getChildCount() {
         return this.children.size();
+    }
+
+    public void setData(byte[] data) {
+        this.data = data;
+    }
+
+    public byte[] getData() {
+        return this.data;
+    }
+
+    public void setMetadata(MWZooKeeperStat metadata) {
+        this.metadata = metadata;
+    }
+
+    public MWZooKeeperStat getMetadata() {
+        return this.metadata;
     }
 }
