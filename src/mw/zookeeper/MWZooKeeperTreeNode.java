@@ -14,7 +14,6 @@ public class MWZooKeeperTreeNode {
     private int lastModifiedTime;
     private int version;
     private int size;
-    private int childCount;
 
     public MWZooKeeperTreeNode() {
         this.children = new HashMap<>();
@@ -23,17 +22,18 @@ public class MWZooKeeperTreeNode {
     public MWZooKeeperTreeNode add(String path) {
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
+        if (child != null && splitpath.length != 2)
+            return null;
+
         if (child == null) {
             if (this.ephemeral)
                 return null;
 
             child = new MWZooKeeperTreeNode();
             children.put(splitpath[0], child);
-            ++this.childCount;
         }
 
         if (splitpath.length != 2)
-            // muss dieses Kind vielleicht neu angelegt werden?
             return child;
         else
             return child.add(splitpath[1]);
@@ -48,17 +48,17 @@ public class MWZooKeeperTreeNode {
         return child.get(splitpath[1]);
     }
 
-    public void remove(String path) {
+    public boolean remove(String path) {
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
         if (child == null)
-            return;
+            return false;
 
         if (splitpath.length != 2) {
             children.remove(splitpath[0]);
-            --this.childCount;
+            return true;
         } else {
-            child.remove(splitpath[1]);
+            return child.remove(splitpath[1]);
         }
     }
 
@@ -71,5 +71,9 @@ public class MWZooKeeperTreeNode {
             children.get(child).dump(bw, childID, child);
             bw.write(String.format("\tnode_%d -> node_%d;\n", nodeID, childID));
         }
+    }
+
+    public int getChildCount() {
+        return this.children.size();
     }
 }
