@@ -21,7 +21,11 @@ public class MWZooKeeperTreeTester {
                 break;
             }
             case "remove": {
-                boolean removed = tree.remove(args[1]);
+                boolean removed;
+                if (args.length == 3)
+                    removed = tree.remove(args[1], Boolean.parseBoolean(args[2]));
+                else
+                    removed = tree.remove(args[1]);
                 System.out.println(removed);
                 break;
             }

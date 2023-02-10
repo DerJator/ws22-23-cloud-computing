@@ -11,24 +11,26 @@ public class MWZooKeeperTree {
     private MWZooKeeperTreeNode root;
 
     // only used for dump
-    public static int nodeID = 0;
+    public int nodeID = 0;
 
     public MWZooKeeperTree() {
-        root = new MWZooKeeperTreeNode();
+        root = new MWZooKeeperTreeNode(this);
     }
 
     public MWZooKeeperTreeNode add(String path) {
         if (path.charAt(0) == '/')
             path = path.substring(1);
-        if (path.isEmpty()) {
-            if (root != null && root.isConfirmed())
-                return null;
 
-            if (root == null)
-                root = new MWZooKeeperTreeNode();
-            root.confirm();
+        if (root == null)
+            root = new MWZooKeeperTreeNode(this);
+
+        if (path.isEmpty() && root.isConfirmed())
+            return null;
+
+        root.confirm();
+
+        if (path.isEmpty())
             return root;
-        }
 
         return root.add(path);
     }
@@ -39,21 +41,55 @@ public class MWZooKeeperTree {
 
         if (path.charAt(0) == '/')
             path = path.substring(1);
-        if (path.isEmpty()) {
-            if (root == null) {
-                root = new MWZooKeeperTreeNode();
-                return root;
-            } else {
-                if (root.getWalAlternative() == MWZooKeeperTreeNode.DELETED) {
-                    root.setWalAlternative(new MWZooKeeperTreeNode());
-                    return root.getWalAlternative();
-                } else {
-                    return null;
-                }
-            }
+
+        boolean rootExisted = true;
+        if (root == null) {
+            root = new MWZooKeeperTreeNode(this);
+            rootExisted = false;
         }
 
-        return root.addUnconfirmed(path);
+        MWZooKeeperTreeNode tmpRoot = root;
+        if (root.hasWalAlternative()) {
+            if (root.getWalAlternative().isDeleted()) {
+                root.setWalAlternative(new MWZooKeeperTreeNode(this));
+                rootExisted = false;
+            }
+
+            tmpRoot = root.getWalAlternative();
+        }
+
+        if (path.isEmpty()) {
+            if (rootExisted)
+                return null;
+            else
+                return tmpRoot;
+        }
+
+        return tmpRoot.addUnconfirmed(path);
+
+        // if (path.isEmpty() && root.hasWalAlternative()) {
+        // if (root.getWalAlternative().isDeleted()) {
+        // root.setWalAlternative(new MWZooKeeperTreeNode(this));
+        // return root.getWalAlternative();
+        // }
+        // }
+        // }
+
+        // if (path.isEmpty()) {
+        // if (root == null) {
+        // root = new MWZooKeeperTreeNode(this);
+        // return root;
+        // } else {
+        // if (root.getWalAlternative().isDeleted()) {
+        // root.setWalAlternative(new MWZooKeeperTreeNode(this));
+        // return root.getWalAlternative();
+        // } else {
+        // return null;
+        // }
+        // }
+        // }
+        // if (path.isEmpty())
+        // return root;
     }
 
     public MWZooKeeperTreeNode get(String path) {
@@ -75,9 +111,13 @@ public class MWZooKeeperTree {
     public boolean remove(String path) {
         if (path.charAt(0) == '/')
             path = path.substring(1);
+
+        if (root == null)
+            return false;
+
         if (path.isEmpty()) {
-            if (root.getChildCount() == 0) {
-                root = null;
+            if (root.getConfirmedChildCount() == 0) {
+                root = root.getWalAlternative();
                 return true;
             } else {
                 return false;
@@ -91,7 +131,30 @@ public class MWZooKeeperTree {
         if (!wal)
             return remove(path);
 
-        return false;
+        if (path.charAt(0) == '/')
+            path = path.substring(1);
+
+        if (root == null)
+            return false;
+
+        MWZooKeeperTreeNode tmpRoot = (root.hasWalAlternative()) ? root.getWalAlternative() : root;
+
+        if (tmpRoot.isDeleted())
+            return false;
+
+        if (path.isEmpty()) {
+            if (tmpRoot.getAllChildCount() == 0) {
+                tmpRoot = new MWZooKeeperTreeNode(this);
+                tmpRoot.setDeleted();
+                root.setWalAlternative(tmpRoot);
+
+                return true;
+            } else {
+                return false;
+            }
+        }
+
+        return tmpRoot.removeUnconfirmed(path);
     }
 
     public void dump(String file) throws IOException {
