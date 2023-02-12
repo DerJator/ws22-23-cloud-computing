@@ -3,12 +3,12 @@ package mw.zookeeper;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
 public class MWZooKeeperTree {
     // root node of the tree
     private MWZooKeeperTreeNode root;
+
+    private long currentTime;
 
     // only used for dump
     public int nodeID = 0;
@@ -66,30 +66,6 @@ public class MWZooKeeperTree {
         }
 
         return tmpRoot.addUnconfirmed(path);
-
-        // if (path.isEmpty() && root.hasWalAlternative()) {
-        // if (root.getWalAlternative().isDeleted()) {
-        // root.setWalAlternative(new MWZooKeeperTreeNode(this));
-        // return root.getWalAlternative();
-        // }
-        // }
-        // }
-
-        // if (path.isEmpty()) {
-        // if (root == null) {
-        // root = new MWZooKeeperTreeNode(this);
-        // return root;
-        // } else {
-        // if (root.getWalAlternative().isDeleted()) {
-        // root.setWalAlternative(new MWZooKeeperTreeNode(this));
-        // return root.getWalAlternative();
-        // } else {
-        // return null;
-        // }
-        // }
-        // }
-        // if (path.isEmpty())
-        // return root;
     }
 
     public MWZooKeeperTreeNode get(String path) {
@@ -116,12 +92,14 @@ public class MWZooKeeperTree {
             return false;
 
         if (path.isEmpty()) {
-            if (root.getConfirmedChildCount() == 0) {
-                root = root.getWalAlternative();
-                return true;
-            } else {
+            if (root.getConfirmedChildCount() != 0)
                 return false;
-            }
+
+            if (root.hasWalAlternative() && root.getWalAlternative().isDeleted())
+                root = null;
+            else
+                root = root.getWalAlternative();
+            return true;
         }
 
         return root.remove(path);
@@ -143,7 +121,7 @@ public class MWZooKeeperTree {
             return false;
 
         if (path.isEmpty()) {
-            if (tmpRoot.getAllChildCount() == 0) {
+            if (tmpRoot.getActualChildCount() == 0) {
                 tmpRoot = new MWZooKeeperTreeNode(this);
                 tmpRoot.setDeleted();
                 root.setWalAlternative(tmpRoot);
@@ -155,6 +133,10 @@ public class MWZooKeeperTree {
         }
 
         return tmpRoot.removeUnconfirmed(path);
+    }
+
+    public void setTime(long timeMillis) {
+        this.currentTime = timeMillis;
     }
 
     public void dump(String file) throws IOException {
@@ -169,12 +151,5 @@ public class MWZooKeeperTree {
         bw.write("}");
         bw.flush();
         bw.close();
-    }
-
-    public void dump(String file, boolean wal) throws IOException {
-        if (!wal)
-            dump(file);
-
-        return;
     }
 }

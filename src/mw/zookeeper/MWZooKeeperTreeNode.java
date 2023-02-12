@@ -119,28 +119,56 @@ public class MWZooKeeperTreeNode {
             if (child.getConfirmedChildCount() != 0)
                 return false;
 
-            if (child.hasWalAlternative())
-                children.put(splitpath[0], child.getWalAlternative());
-            else
+            if (child.hasWalAlternative()) {
+                if (child.getWalAlternative().isDeleted())
+                    children.remove(splitpath[0]);
+                else
+                    children.put(splitpath[0], child.getWalAlternative());
+            } else {
                 children.remove(splitpath[0]);
+            }
 
             --this.confirmedChildCount;
             return true;
-        } else {
+        } else
+
+        {
             return child.remove(splitpath[1]);
         }
     }
 
     public boolean removeUnconfirmed(String path) {
-        // if (this.hasWalAlternative()) {
-        // if (this.walAlternative.isDeleted()) {
-        // this.walAlternative = new MWZooKeeperTreeNode(this.tree);
-        // }
+        if (this.hasWalAlternative()) {
+            return this.walAlternative.removeUnconfirmed(path);
+        }
 
-        // return this.walAlternative.removeUnconfirmed(path);
-        // }
+        if (this.isDeleted())
+            return false;
 
-        return false;
+        String[] splitpath = path.split("/", 2);
+        MWZooKeeperTreeNode child = children.get(splitpath[0]);
+        if (child == null)
+            return false;
+
+        MWZooKeeperTreeNode tmpChild = child;
+        if (child.hasWalAlternative())
+            tmpChild = child.getWalAlternative();
+
+        if (tmpChild.isDeleted())
+            return false;
+
+        if (splitpath.length != 2) {
+            if (tmpChild.getActualChildCount() != 0)
+                return false;
+
+            tmpChild = new MWZooKeeperTreeNode(tree);
+            tmpChild.setDeleted();
+            child.setWalAlternative(tmpChild);
+
+            return true;
+        } else {
+            return tmpChild.removeUnconfirmed(splitpath[1]);
+        }
     }
 
     public void dump(BufferedWriter bw, int nodeID, String name) throws IOException {
@@ -170,8 +198,14 @@ public class MWZooKeeperTreeNode {
         }
     }
 
-    public int getAllChildCount() {
-        return this.children.size();
+    public int getActualChildCount() {
+        int childCount = this.children.size();
+        for (MWZooKeeperTreeNode child : this.children.values()) {
+            if (child.hasWalAlternative() && child.getWalAlternative().isDeleted())
+                --childCount;
+        }
+
+        return childCount;
     }
 
     public int getConfirmedChildCount() {
