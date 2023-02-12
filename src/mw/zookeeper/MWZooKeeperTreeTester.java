@@ -11,6 +11,7 @@ public class MWZooKeeperTreeTester {
 
     public static boolean processCommand(String[] args) {
         switch (args[0]) {
+            case "a":
             case "add": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -23,6 +24,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(added);
                 break;
             }
+            case "au":
             case "addu": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -32,6 +34,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(added);
                 break;
             }
+            case "r":
             case "remove": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -44,6 +47,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(removed);
                 break;
             }
+            case "ru":
             case "removeu": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -53,6 +57,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(removed);
                 break;
             }
+            case "g":
             case "get": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -61,6 +66,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(node);
                 break;
             }
+            case "gu":
             case "getu": {
                 if (!checkArgsNum(args, 1))
                     break;
@@ -69,6 +75,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(node);
                 break;
             }
+            case "s":
             case "set": {
                 if (!checkArgsNum(args, 2))
                     break;
@@ -78,6 +85,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(node);
                 break;
             }
+            case "su":
             case "setu": {
                 if (!checkArgsNum(args, 2))
                     break;
@@ -87,6 +95,7 @@ public class MWZooKeeperTreeTester {
                 System.out.println(node);
                 break;
             }
+            case "d":
             case "dump": {
                 try {
                     if (args.length < 2)

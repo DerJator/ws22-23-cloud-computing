@@ -41,6 +41,7 @@ public class MWZooKeeperTreeNode {
         for (String childName : other.children.keySet()) {
             this.children.put(childName, other.children.get(childName));
         }
+        // TODO
         // this.metadata = other.metadata.copy();
         // this.data = Arrays.copyOf(other.data, other.data.length);
         this.ephemeral = other.ephemeral;
@@ -65,6 +66,7 @@ public class MWZooKeeperTreeNode {
         if (!this.hasWalAlternative())
             return;
 
+        // TODO
         // merge children
         // this.children
         // update confirmedChildren
@@ -85,11 +87,21 @@ public class MWZooKeeperTreeNode {
 
             child = new MWZooKeeperTreeNode(this.tree);
             children.put(splitpath[0], child);
-        }
-
-        if (!child.isConfirmed()) {
             child.confirm();
             ++this.confirmedChildCount;
+        } else if (!child.isConfirmed()) {
+            if (child.alternativeID == 0) {
+                child.confirm();
+                this.confirmedChildCount++;
+            } else {
+                MWZooKeeperTreeNode confirmedChild = new MWZooKeeperTreeNode(this.tree);
+                confirmedChild.confirm();
+                confirmedChild.setWalAlternative(child);
+                children.put(splitpath[0], confirmedChild);
+                ++this.confirmedChildCount;
+
+                child = confirmedChild;
+            }
         }
 
         if (splitpath.length != 2)
