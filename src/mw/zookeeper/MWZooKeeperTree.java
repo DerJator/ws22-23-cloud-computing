@@ -14,7 +14,7 @@ public class MWZooKeeperTree {
         root = new MWZooKeeperTreeNode(this);
     }
 
-    public MWZooKeeperTreeNode add(String path) {
+    public boolean add(String path) {
         if (path.charAt(0) == '/')
             path = path.substring(1);
 
@@ -22,17 +22,17 @@ public class MWZooKeeperTree {
             root = new MWZooKeeperTreeNode(this);
 
         if (path.isEmpty() && root.isConfirmed())
-            return null;
+            return false;
 
         root.confirm();
 
         if (path.isEmpty())
-            return root;
+            return true;
 
         return root.add(path);
     }
 
-    public MWZooKeeperTreeNode add(String path, boolean wal) {
+    public boolean add(String path, boolean wal) {
         if (!wal)
             return add(path);
 
@@ -57,9 +57,9 @@ public class MWZooKeeperTree {
 
         if (path.isEmpty()) {
             if (rootExisted)
-                return null;
+                return false;
             else
-                return tmpRoot;
+                return true;
         }
 
         return tmpRoot.addUnconfirmed(path);

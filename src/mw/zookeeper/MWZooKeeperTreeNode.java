@@ -36,16 +36,16 @@ public class MWZooKeeperTreeNode {
     // public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
     // }
 
-    public MWZooKeeperTreeNode add(String path) {
+    public boolean add(String path) {
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
 
         if (child != null && child.isConfirmed() && splitpath.length != 2)
-            return null;
+            return false;
 
         if (child == null) {
             if (this.ephemeral)
-                return null;
+                return false;
 
             child = new MWZooKeeperTreeNode(this.tree);
             children.put(splitpath[0], child);
@@ -57,12 +57,12 @@ public class MWZooKeeperTreeNode {
         }
 
         if (splitpath.length != 2)
-            return child;
+            return true;
         else
             return child.add(splitpath[1]);
     }
 
-    public MWZooKeeperTreeNode addUnconfirmed(String path) {
+    public boolean addUnconfirmed(String path) {
         if (this.hasWalAlternative()) {
             if (this.walAlternative.isDeleted()) {
                 this.walAlternative = new MWZooKeeperTreeNode(this.tree);
@@ -72,7 +72,7 @@ public class MWZooKeeperTreeNode {
         }
 
         if (this.ephemeral)
-            return null;
+            return false;
 
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
@@ -87,7 +87,7 @@ public class MWZooKeeperTreeNode {
         }
 
         if (childExisted && splitpath.length != 2)
-            return null;
+            return false;
 
         if (child == null) {
             child = new MWZooKeeperTreeNode(this.tree);
@@ -95,7 +95,7 @@ public class MWZooKeeperTreeNode {
         }
 
         if (splitpath.length != 2)
-            return child;
+            return true;
         else
             return child.addUnconfirmed(splitpath[1]);
     }

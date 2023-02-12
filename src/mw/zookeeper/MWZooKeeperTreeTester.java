@@ -12,18 +12,18 @@ public class MWZooKeeperTreeTester {
     public static boolean processCommand(String[] args) {
         switch (args[0]) {
             case "add": {
-                MWZooKeeperTreeNode node;
+                boolean added;
                 if (args.length == 3)
-                    node = tree.add(args[1], Boolean.parseBoolean(args[2]));
+                    added = tree.add(args[1], Boolean.parseBoolean(args[2]));
                 else
-                    node = tree.add(args[1]);
-                System.out.println(node);
+                    added = tree.add(args[1]);
+                System.out.println(added);
                 break;
             }
             case "addu": {
-                MWZooKeeperTreeNode node;
-                node = tree.add(args[1], true);
-                System.out.println(node);
+                boolean added;
+                added = tree.add(args[1], true);
+                System.out.println(added);
                 break;
             }
             case "remove": {
