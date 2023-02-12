@@ -10,9 +10,6 @@ public class MWZooKeeperTree {
 
     private long currentTime;
 
-    // only used for dump
-    public int nodeID = 0;
-
     public MWZooKeeperTree() {
         root = new MWZooKeeperTreeNode(this);
     }
@@ -144,9 +141,8 @@ public class MWZooKeeperTree {
 
         bw.write("digraph G {\n\tgraph [ordering=\"out\"];\n");
 
-        nodeID = 0;
         if (root != null)
-            root.dump(bw, nodeID, "/");
+            root.dump(bw, "/");
 
         bw.write("}");
         bw.flush();

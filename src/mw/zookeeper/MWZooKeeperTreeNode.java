@@ -171,30 +171,29 @@ public class MWZooKeeperTreeNode {
         }
     }
 
-    public void dump(BufferedWriter bw, int nodeID, String name) throws IOException {
-        dump(bw, nodeID, name, false);
+    public void dump(BufferedWriter bw, String name) throws IOException {
+        dump(bw, name, false);
     }
 
-    public void dump(BufferedWriter bw, int nodeID, String name, boolean isAlternative) throws IOException {
+    public void dump(BufferedWriter bw, String name, boolean isAlternative) throws IOException {
         String style = (!isAlternative) ? "filled" : "dotted";
         String color = "black";
         if (this.isDeleted())
             color = "red";
         String fillcolor = (this.isConfirmed()) ? "green" : "grey";
-        bw.write(String.format("\tnode_%d [label=\"%s\\nephemeral: %b\",style=%s,color=%s,fillcolor=%s];\n", nodeID,
-                name,
-                ephemeral, style, color, fillcolor));
+        String ephem = (this.ephemeral) ? "ephemeral" : "";
+        bw.write(String.format("\tnode_%d [label=\"%s\\n%s\\n%d\",style=%s,color=%s,fillcolor=%s];\n", this.hashCode(),
+                name, ephem, this.hashCode(), style, color, fillcolor));
 
         for (String child : children.keySet()) {
-            int childID = ++tree.nodeID;
-            children.get(child).dump(bw, childID, child);
-            bw.write(String.format("\tnode_%d -> node_%d;\n", nodeID, childID));
+            MWZooKeeperTreeNode c = children.get(child);
+            c.dump(bw, child);
+            bw.write(String.format("\tnode_%d -> node_%d;\n", this.hashCode(), c.hashCode()));
         }
 
         if (this.hasWalAlternative()) {
-            int alternativeID = ++tree.nodeID;
-            this.walAlternative.dump(bw, alternativeID, name, true);
-            bw.write(String.format("\tnode_%d -> node_%d;\n", nodeID, alternativeID));
+            this.walAlternative.dump(bw, name, true);
+            bw.write(String.format("\tnode_%d -> node_%d;\n", this.hashCode(), this.walAlternative.hashCode()));
         }
     }
 

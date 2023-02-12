@@ -20,6 +20,12 @@ public class MWZooKeeperTreeTester {
                 System.out.println(node);
                 break;
             }
+            case "addu": {
+                MWZooKeeperTreeNode node;
+                node = tree.add(args[1], true);
+                System.out.println(node);
+                break;
+            }
             case "remove": {
                 boolean removed;
                 if (args.length == 3)
@@ -29,10 +35,32 @@ public class MWZooKeeperTreeTester {
                 System.out.println(removed);
                 break;
             }
+            case "removeu": {
+                boolean removed;
+                removed = tree.remove(args[1], true);
+                System.out.println(removed);
+                break;
+            }
             case "get": {
                 MWZooKeeperTreeNode node = tree.get(args[1]);
                 System.out.println(node);
                 break;
+            }
+            case "getu": {
+                // TODO
+                break;
+            }
+            case "set": {
+                // MWZooKeeperTreeNode node;
+                // if (args.length == 3)
+                // node = tree.set(args[1], Boolean.parseBoolean(args[2]));
+                // else
+                // node = tree.set(args[1]);
+                // System.out.println(node);
+                break;
+            }
+            case "setu": {
+
             }
             case "dump": {
                 try {
