@@ -47,7 +47,8 @@ public class MWZooKeeperTreeTester {
                 break;
             }
             case "getu": {
-                // TODO
+                MWZooKeeperTreeNode node = tree.get(args[1], true);
+                System.out.println(node);
                 break;
             }
             case "set": {

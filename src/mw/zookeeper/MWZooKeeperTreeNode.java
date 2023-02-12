@@ -101,12 +101,42 @@ public class MWZooKeeperTreeNode {
     }
 
     public MWZooKeeperTreeNode get(String path) {
+        if (!this.isConfirmed())
+            return null;
+
+        if (path.isEmpty())
+            return this;
+
         String[] splitpath = path.split("/", 2);
         MWZooKeeperTreeNode child = children.get(splitpath[0]);
-        if (splitpath.length != 2 || child == null)
-            return child;
+        if (child == null)
+            return null;
 
-        return child.get(splitpath[1]);
+        if (splitpath.length != 2)
+            return child.get("");
+        else
+            return child.get(splitpath[1]);
+    }
+
+    public MWZooKeeperTreeNode getUnconfirmed(String path) {
+        if (this.hasWalAlternative())
+            return this.walAlternative.getUnconfirmed(path);
+
+        if (this.isDeleted())
+            return null;
+
+        if (path.isEmpty())
+            return this;
+
+        String[] splitpath = path.split("/", 2);
+        MWZooKeeperTreeNode child = children.get(splitpath[0]);
+        if (child == null)
+            return null;
+
+        if (splitpath.length != 2)
+            return child.getUnconfirmed("");
+        else
+            return child.getUnconfirmed(splitpath[1]);
     }
 
     public boolean remove(String path) {
@@ -182,7 +212,7 @@ public class MWZooKeeperTreeNode {
             color = "red";
         String fillcolor = (this.isConfirmed()) ? "green" : "grey";
         String ephem = (this.ephemeral) ? "ephemeral" : "";
-        bw.write(String.format("\tnode_%d [label=\"%s\\n%s\\n%d\",style=%s,color=%s,fillcolor=%s];\n", this.hashCode(),
+        bw.write(String.format("\tnode_%d [label=\"%s\\n%s\\n%x\",style=%s,color=%s,fillcolor=%s];\n", this.hashCode(),
                 name, ephem, this.hashCode(), style, color, fillcolor));
 
         for (String child : children.keySet()) {

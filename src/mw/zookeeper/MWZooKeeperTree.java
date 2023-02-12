@@ -68,8 +68,8 @@ public class MWZooKeeperTree {
     public MWZooKeeperTreeNode get(String path) {
         if (path.charAt(0) == '/')
             path = path.substring(1);
-        if (path.isEmpty())
-            return root;
+        if (root == null)
+            return null;
 
         return root.get(path);
     }
@@ -78,7 +78,12 @@ public class MWZooKeeperTree {
         if (!wal)
             return get(path);
 
-        return null;
+        if (path.charAt(0) == '/')
+            path = path.substring(1);
+        if (root == null)
+            return null;
+
+        return root.getUnconfirmed(path);
     }
 
     public boolean remove(String path) {
