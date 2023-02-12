@@ -8,11 +8,8 @@ public class MWZooKeeperTree {
     // root node of the tree
     private MWZooKeeperTreeNode root;
 
-    private long zxid;
-
     public MWZooKeeperTree() {
         this.root = new MWZooKeeperTreeNode(this);
-        this.zxid = 0;
     }
 
     private String preparePath(String path) {
@@ -92,17 +89,37 @@ public class MWZooKeeperTree {
         return root.getUnconfirmed(path);
     }
 
-    public MWZooKeeperTreeNode set(String path) {
-        // TODO
-        return get(path);
+    public MWZooKeeperTreeNode set(String path, long zxid) {
+        MWZooKeeperTreeNode node = get(path);
+        node.setAlternativeID(zxid);
+
+        if (node.walIsEquivalent())
+            node.mergeWalAlternative();
+
+        return node;
+
     }
 
-    public MWZooKeeperTreeNode set(String path, boolean wal) {
+    public MWZooKeeperTreeNode set(String path, long zxid, boolean wal) {
         if (!wal)
-            return set(path);
+            return set(path, zxid);
 
-        // TODO
-        return get(path, true);
+        MWZooKeeperTreeNode node = get(path, true);
+
+        if (node == null)
+            return null;
+
+        if (node.isConfirmed()) {
+            MWZooKeeperTreeNode walAlternative = new MWZooKeeperTreeNode(node);
+            walAlternative.setAlternativeID(zxid);
+            node.setWalAlternative(walAlternative);
+
+            return walAlternative;
+        } else {
+            node.setAlternativeID(zxid);
+
+            return node;
+        }
     }
 
     public boolean remove(String path) {
@@ -152,10 +169,6 @@ public class MWZooKeeperTree {
         }
 
         return tmpRoot.removeUnconfirmed(path);
-    }
-
-    private void setZXID(long zxid) {
-        this.zxid = zxid;
     }
 
     public void dump(String file) throws IOException {
