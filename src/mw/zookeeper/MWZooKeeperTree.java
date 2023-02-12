@@ -8,15 +8,24 @@ public class MWZooKeeperTree {
     // root node of the tree
     private MWZooKeeperTreeNode root;
 
-    private long currentTime;
+    private long zxid;
 
     public MWZooKeeperTree() {
-        root = new MWZooKeeperTreeNode(this);
+        this.root = new MWZooKeeperTreeNode(this);
+        this.zxid = 0;
+    }
+
+    private String preparePath(String path) {
+        if (path.charAt(0) == '/')
+            path = path.substring(1);
+        if (path.charAt(path.length() - 1) == '/')
+            path = path.substring(0, path.length() - 1);
+
+        return path;
     }
 
     public boolean add(String path) {
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
 
         if (root == null)
             root = new MWZooKeeperTreeNode(this);
@@ -36,8 +45,7 @@ public class MWZooKeeperTree {
         if (!wal)
             return add(path);
 
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
 
         boolean rootExisted = true;
         if (root == null) {
@@ -66,8 +74,7 @@ public class MWZooKeeperTree {
     }
 
     public MWZooKeeperTreeNode get(String path) {
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
         if (root == null)
             return null;
 
@@ -78,17 +85,28 @@ public class MWZooKeeperTree {
         if (!wal)
             return get(path);
 
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
         if (root == null)
             return null;
 
         return root.getUnconfirmed(path);
     }
 
+    public MWZooKeeperTreeNode set(String path) {
+        // TODO
+        return get(path);
+    }
+
+    public MWZooKeeperTreeNode set(String path, boolean wal) {
+        if (!wal)
+            return set(path);
+
+        // TODO
+        return get(path, true);
+    }
+
     public boolean remove(String path) {
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
 
         if (root == null)
             return false;
@@ -111,8 +129,7 @@ public class MWZooKeeperTree {
         if (!wal)
             return remove(path);
 
-        if (path.charAt(0) == '/')
-            path = path.substring(1);
+        path = preparePath(path);
 
         if (root == null)
             return false;
@@ -137,8 +154,8 @@ public class MWZooKeeperTree {
         return tmpRoot.removeUnconfirmed(path);
     }
 
-    public void setTime(long timeMillis) {
-        this.currentTime = timeMillis;
+    private void setZXID(long zxid) {
+        this.zxid = zxid;
     }
 
     public void dump(String file) throws IOException {

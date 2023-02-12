@@ -2,6 +2,7 @@ package mw.zookeeper;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -13,28 +14,45 @@ public class MWZooKeeperTreeNode {
     private byte[] data;
     private MWZooKeeperStat metadata;
 
-    // for managing the write ahead log
     private int confirmedChildCount;
+    // only used internally for managing the write ahead log
     private MWZooKeeperTree tree;
     private boolean confirmed;
     private boolean deleted;
     private MWZooKeeperTreeNode walAlternative;
+    private MWZooKeeperTreeNode parentOrLastTraversedNonAlternativeNode;
 
     public MWZooKeeperTreeNode(MWZooKeeperTree tree) {
         this.children = new HashMap<>();
         this.metadata = new MWZooKeeperStat();
-        // TODO should be a timestamp that is the same for all replicas
-        this.metadata.setLastModifiedTime(System.currentTimeMillis());
+        this.ephemeral = false;
+        this.ephemeralOwner = null;
 
         this.tree = tree;
+        this.confirmedChildCount = 0;
         this.confirmed = false;
         this.deleted = false;
         this.walAlternative = null;
-        this.confirmedChildCount = 0;
+        this.parentOrLastTraversedNonAlternativeNode = null;
     }
 
-    // public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
-    // }
+    public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
+        this.children = new HashMap<>();
+        for (String childName : other.children.keySet()) {
+            this.children.put(childName, other.children.get(childName));
+        }
+        // this.metadata = other.metadata.copy();
+        this.data = Arrays.copyOf(other.data, other.data.length);
+        this.ephemeral = other.ephemeral;
+        this.ephemeralOwner = other.ephemeralOwner;
+
+        this.tree = other.tree;
+        this.confirmedChildCount = other.confirmedChildCount;
+        this.confirmed = other.confirmed;
+        this.deleted = other.deleted;
+        this.walAlternative = null;
+        this.parentOrLastTraversedNonAlternativeNode = null;
+    }
 
     public boolean add(String path) {
         String[] splitpath = path.split("/", 2);
@@ -119,8 +137,10 @@ public class MWZooKeeperTreeNode {
     }
 
     public MWZooKeeperTreeNode getUnconfirmed(String path) {
-        if (this.hasWalAlternative())
+        if (this.hasWalAlternative()) {
+            this.parentOrLastTraversedNonAlternativeNode = this;
             return this.walAlternative.getUnconfirmed(path);
+        }
 
         if (this.isDeleted())
             return null;
@@ -160,9 +180,7 @@ public class MWZooKeeperTreeNode {
 
             --this.confirmedChildCount;
             return true;
-        } else
-
-        {
+        } else {
             return child.remove(splitpath[1]);
         }
     }
@@ -191,11 +209,17 @@ public class MWZooKeeperTreeNode {
             if (tmpChild.getActualChildCount() != 0)
                 return false;
 
-            tmpChild = new MWZooKeeperTreeNode(tree);
-            tmpChild.setDeleted();
-            child.setWalAlternative(tmpChild);
+            if (child.isConfirmed()) {
+                tmpChild = new MWZooKeeperTreeNode(tree);
+                tmpChild.setDeleted();
+                child.setWalAlternative(tmpChild);
 
-            return true;
+                return true;
+            } else {
+                children.remove(splitpath[0]);
+
+                return true;
+            }
         } else {
             return tmpChild.removeUnconfirmed(splitpath[1]);
         }
