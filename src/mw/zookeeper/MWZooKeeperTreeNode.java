@@ -267,7 +267,8 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
 
         for (String child : children.keySet()) {
             MWZooKeeperTreeNode c = children.get(child);
-            c.dump(bw, child);
+            if (!isAlternative)
+                c.dump(bw, child);
             bw.write(String.format("\tnode_%d -> node_%d;\n", this.hashCode(), c.hashCode()));
         }
 
