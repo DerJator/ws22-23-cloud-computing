@@ -67,6 +67,7 @@ public class MWZooKeeperImpl {
 	// Apply transaction and delete the corresponding entry from currentChanges if isLeader
 	public MWZooKeeperResponse applyTxn(MWZooKeeperTxn txn, long zxid) {
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
+		response.setClientID(txn.getClientID());
 		MWZooKeeperOperation transactionType = txn.getTransactionType();
 		String path = txn.getPath();
 		byte[] changedData = txn.getData();
