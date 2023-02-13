@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class MWZooKeeperTreeNode {
+public class MWZooKeeperTreeNode implements MWZooKeeperNode {
 
     private final Map<String, MWZooKeeperTreeNode> children;
     private boolean ephemeral;
@@ -37,11 +37,13 @@ public class MWZooKeeperTreeNode {
     }
 
     public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
-        this.children = new HashMap<>();
-        for (String childName : other.children.keySet()) {
-            this.children.put(childName, other.children.get(childName));
-        }
         // TODO
+        // this.children = new HashMap<>();
+        // for (String childName : other.children.keySet()) {
+        // this.children.put(childName, other.children.get(childName));
+        // }
+        this.children = other.children;
+        // metadata und data muessen andere Instanz sein
         // this.metadata = other.metadata.copy();
         // this.data = Arrays.copyOf(other.data, other.data.length);
         this.ephemeral = other.ephemeral;
@@ -67,9 +69,6 @@ public class MWZooKeeperTreeNode {
             return;
 
         // TODO
-        // merge children
-        // this.children
-        // update confirmedChildren
 
         this.walAlternative = null;
     }
@@ -197,11 +196,8 @@ public class MWZooKeeperTreeNode {
             if (child.getConfirmedChildCount() != 0)
                 return false;
 
-            if (child.hasWalAlternative()) {
-                if (child.getWalAlternative().isDeleted())
-                    children.remove(splitpath[0]);
-                else
-                    children.put(splitpath[0], child.getWalAlternative());
+            if (child.hasWalAlternative() && !child.getWalAlternative().isDeleted()) {
+                children.put(splitpath[0], child.getWalAlternative());
             } else {
                 children.remove(splitpath[0]);
             }
@@ -295,22 +291,6 @@ public class MWZooKeeperTreeNode {
         return this.confirmedChildCount;
     }
 
-    public void setData(byte[] data) {
-        this.data = data;
-    }
-
-    public byte[] getData() {
-        return this.data;
-    }
-
-    public void setMetadata(MWZooKeeperStat metadata) {
-        this.metadata = metadata;
-    }
-
-    public MWZooKeeperStat getMetadata() {
-        return this.metadata;
-    }
-
     public void confirm() {
         this.confirmed = true;
     }
@@ -341,5 +321,25 @@ public class MWZooKeeperTreeNode {
 
     public void setAlternativeID(long id) {
         this.alternativeID = id;
+    }
+
+    @Override
+    public void setData(byte[] data) {
+        this.data = data;
+    }
+
+    @Override
+    public byte[] getData() {
+        return this.data;
+    }
+
+    @Override
+    public void setMetadata(MWZooKeeperStat metadata) {
+        this.metadata = metadata;
+    }
+
+    @Override
+    public MWZooKeeperStat getMetadata() {
+        return this.metadata;
     }
 }

@@ -70,7 +70,7 @@ public class MWZooKeeperTree {
         return tmpRoot.addUnconfirmed(path);
     }
 
-    public MWZooKeeperTreeNode get(String path) {
+    public MWZooKeeperNode get(String path) {
         path = preparePath(path);
         if (root == null)
             return null;
@@ -78,7 +78,7 @@ public class MWZooKeeperTree {
         return root.get(path);
     }
 
-    public MWZooKeeperTreeNode get(String path, boolean wal) {
+    public MWZooKeeperNode get(String path, boolean wal) {
         if (!wal)
             return get(path);
 
@@ -89,8 +89,8 @@ public class MWZooKeeperTree {
         return root.getUnconfirmed(path);
     }
 
-    public MWZooKeeperTreeNode set(String path, long zxid) {
-        MWZooKeeperTreeNode node = get(path);
+    public MWZooKeeperNode set(String path, long zxid) {
+        MWZooKeeperTreeNode node = (MWZooKeeperTreeNode) get(path);
         node.setAlternativeID(zxid);
 
         if (node.walIsEquivalent())
@@ -100,11 +100,11 @@ public class MWZooKeeperTree {
 
     }
 
-    public MWZooKeeperTreeNode set(String path, long zxid, boolean wal) {
+    public MWZooKeeperNode set(String path, long zxid, boolean wal) {
         if (!wal)
             return set(path, zxid);
 
-        MWZooKeeperTreeNode node = get(path, true);
+        MWZooKeeperTreeNode node = (MWZooKeeperTreeNode) get(path, true);
 
         if (node == null)
             return null;

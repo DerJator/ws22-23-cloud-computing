@@ -62,7 +62,7 @@ public class MWZooKeeperTreeTester {
                 if (!checkArgsNum(args, 1))
                     break;
 
-                MWZooKeeperTreeNode node = tree.get(args[1]);
+                MWZooKeeperNode node = tree.get(args[1]);
                 System.out.println(node);
                 break;
             }
@@ -71,7 +71,7 @@ public class MWZooKeeperTreeTester {
                 if (!checkArgsNum(args, 1))
                     break;
 
-                MWZooKeeperTreeNode node = tree.get(args[1], true);
+                MWZooKeeperNode node = tree.get(args[1], true);
                 System.out.println(node);
                 break;
             }
@@ -80,7 +80,7 @@ public class MWZooKeeperTreeTester {
                 if (!checkArgsNum(args, 2))
                     break;
 
-                MWZooKeeperTreeNode node;
+                MWZooKeeperNode node;
                 node = tree.set(args[1], Long.parseLong(args[2]));
                 System.out.println(node);
                 break;
@@ -90,7 +90,7 @@ public class MWZooKeeperTreeTester {
                 if (!checkArgsNum(args, 2))
                     break;
 
-                MWZooKeeperTreeNode node;
+                MWZooKeeperNode node;
                 node = tree.set(args[1], Long.parseLong(args[2]), true);
                 System.out.println(node);
                 break;
