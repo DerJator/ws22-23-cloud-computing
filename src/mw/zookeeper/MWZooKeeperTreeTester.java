@@ -11,21 +11,91 @@ public class MWZooKeeperTreeTester {
 
     public static boolean processCommand(String[] args) {
         switch (args[0]) {
+            case "a":
             case "add": {
-                MWZooKeeperTreeNode node = tree.add(args[1]);
-                System.out.println(node);
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean added;
+                if (args.length == 3)
+                    added = tree.add(args[1], Boolean.parseBoolean(args[2]));
+                else
+                    added = tree.add(args[1]);
+                System.out.println(added);
                 break;
             }
+            case "au":
+            case "addu": {
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean added;
+                added = tree.add(args[1], true);
+                System.out.println(added);
+                break;
+            }
+            case "r":
             case "remove": {
-                boolean removed = tree.remove(args[1]);
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean removed;
+                if (args.length == 3)
+                    removed = tree.remove(args[1], Boolean.parseBoolean(args[2]));
+                else
+                    removed = tree.remove(args[1]);
                 System.out.println(removed);
                 break;
             }
+            case "ru":
+            case "removeu": {
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean removed;
+                removed = tree.remove(args[1], true);
+                System.out.println(removed);
+                break;
+            }
+            case "g":
             case "get": {
-                MWZooKeeperTreeNode node = tree.get(args[1]);
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                MWZooKeeperNode node = tree.get(args[1]);
                 System.out.println(node);
                 break;
             }
+            case "gu":
+            case "getu": {
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                MWZooKeeperNode node = tree.get(args[1], true);
+                System.out.println(node);
+                break;
+            }
+            case "s":
+            case "set": {
+                if (!checkArgsNum(args, 2))
+                    break;
+
+                MWZooKeeperNode node;
+                node = tree.set(args[1], Long.parseLong(args[2]));
+                System.out.println(node);
+                break;
+            }
+            case "su":
+            case "setu": {
+                if (!checkArgsNum(args, 2))
+                    break;
+
+                MWZooKeeperNode node;
+                node = tree.set(args[1], Long.parseLong(args[2]), true);
+                System.out.println(node);
+                break;
+            }
+            case "d":
             case "dump": {
                 try {
                     if (args.length < 2)
@@ -115,5 +185,14 @@ public class MWZooKeeperTreeTester {
         if (sb.length() > 0)
             result.add(sb.toString());
         return result.toArray(new String[0]);
+    }
+
+    private static boolean checkArgsNum(String[] args, int length) {
+        if (args.length < length + 1) {
+            System.out.println("Too few arguments provided. Need at least: " + length + ". Got: " + (args.length - 1));
+            return false;
+        } else {
+            return true;
+        }
     }
 }
