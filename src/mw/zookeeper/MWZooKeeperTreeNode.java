@@ -2,7 +2,6 @@ package mw.zookeeper;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -14,8 +13,8 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
     private byte[] data;
     private MWZooKeeperStat metadata;
 
-    private int confirmedChildCount;
     // only used internally for managing the write ahead log
+    private int confirmedChildCount;
     private MWZooKeeperTree tree;
     private boolean confirmed;
     private boolean deleted;
@@ -37,15 +36,11 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
     }
 
     public MWZooKeeperTreeNode(MWZooKeeperTreeNode other) {
-        // TODO
         // this.children = new HashMap<>();
         // for (String childName : other.children.keySet()) {
         // this.children.put(childName, other.children.get(childName));
         // }
         this.children = other.children;
-        // metadata und data muessen andere Instanz sein
-        // this.metadata = other.metadata.copy();
-        // this.data = Arrays.copyOf(other.data, other.data.length);
         this.ephemeral = other.ephemeral;
         this.ephemeralOwner = other.ephemeralOwner;
 
@@ -67,8 +62,6 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
     public void mergeWalAlternative() {
         if (!this.hasWalAlternative())
             return;
-
-        // TODO
 
         this.walAlternative = null;
     }
@@ -313,6 +306,22 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
 
     public boolean isDeleted() {
         return this.deleted;
+    }
+
+    public void setEphemeral() {
+        this.ephemeral = true;
+    }
+
+    public boolean isEphemeral() {
+        return this.ephemeral;
+    }
+
+    public void setEphemeralOwner(String owner) {
+        this.ephemeralOwner = owner;
+    }
+
+    public String getEphemeralOwner() {
+        return this.ephemeralOwner;
     }
 
     public MWZooKeeperTreeNode getWalAlternative() {
