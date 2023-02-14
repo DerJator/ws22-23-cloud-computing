@@ -43,7 +43,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
     // Zookeeper information
     private boolean isLeader;
-    private ZabStatus status;
+    private volatile ZabStatus status;
     private MWZooKeeperImpl zookeeper;
     private Zab zabNode;
 
@@ -103,6 +103,7 @@ public class MWZooKeeperServer implements ZabCallback {
 
     /** Forward write requests to the leader, work on read requests locally */
     public void handleRequest(MWZooKeeperRequest request){
+        System.out.println("[INFO] Start to handle the request with status " + status);
         MWZooKeeperResponse response;
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA && this.status != ZabStatus.LEADING) {
             // A write request, forward request to leader
@@ -117,8 +118,9 @@ public class MWZooKeeperServer implements ZabCallback {
             response = zookeeper.processReadRequest(request);
             UUID clientID = request.getClientId();
             MWZooKeeperClientWorker client = clients.get(clientID.toString());
-            if(client != null)
+            if(client != null) {
                 client.returnResponse(response);    // TODO: Interrupt Thread
+            }
         }
     }
 
@@ -158,6 +160,7 @@ public class MWZooKeeperServer implements ZabCallback {
         } catch (Exception e) {
             e.printStackTrace();
         }
+
     }
 
     public ServerSocket getServerSocket() {
@@ -197,7 +200,7 @@ public class MWZooKeeperServer implements ZabCallback {
             client.cachedResponse = response;
             client.getThread().interrupt();
         } else {
-            System.err.println("Error: client is null");
+            System.out.println("[INFO] No connection to the client for this txn.");
         }
     }
 
@@ -210,6 +213,7 @@ public class MWZooKeeperServer implements ZabCallback {
             txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
         }
         zabNode.proposeTxn(txn, zxid);
+        System.out.println("[INFO] Proposed txn.");
     }
 
     @Override

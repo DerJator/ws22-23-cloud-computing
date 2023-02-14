@@ -8,10 +8,6 @@ public class MWZooKeeperTree {
     // root node of the tree
     private MWZooKeeperTreeNode root;
 
-    public MWZooKeeperTree() {
-        this.root = new MWZooKeeperTreeNode(this);
-    }
-
     private String preparePath(String path) {
         if (path.charAt(0) == '/')
             path = path.substring(1);
@@ -21,7 +17,7 @@ public class MWZooKeeperTree {
         return path;
     }
 
-    public boolean add(String path) {
+    public synchronized boolean add(String path) {
         path = preparePath(path);
 
         if (root == null)
@@ -38,7 +34,7 @@ public class MWZooKeeperTree {
         return root.add(path);
     }
 
-    public boolean add(String path, boolean wal) {
+    public synchronized boolean add(String path, boolean wal) {
         if (!wal)
             return add(path);
 
@@ -70,7 +66,19 @@ public class MWZooKeeperTree {
         return tmpRoot.addUnconfirmed(path);
     }
 
-    public MWZooKeeperNode get(String path) {
+    public synchronized boolean add(String path, boolean wal, boolean ephemeral) {
+        if (!ephemeral)
+            return add(path, wal);
+
+        if (!add(path, wal))
+            return false;
+
+        ((MWZooKeeperTreeNode) get(path, wal)).setEphemeral();
+
+        return true;
+    }
+
+    public synchronized MWZooKeeperNode get(String path) {
         path = preparePath(path);
         if (root == null)
             return null;
@@ -78,7 +86,7 @@ public class MWZooKeeperTree {
         return root.get(path);
     }
 
-    public MWZooKeeperNode get(String path, boolean wal) {
+    public synchronized MWZooKeeperNode get(String path, boolean wal) {
         if (!wal)
             return get(path);
 
@@ -89,7 +97,7 @@ public class MWZooKeeperTree {
         return root.getUnconfirmed(path);
     }
 
-    public MWZooKeeperNode set(String path, long zxid) {
+    public synchronized MWZooKeeperNode set(String path, long zxid) {
         MWZooKeeperTreeNode node = (MWZooKeeperTreeNode) get(path);
         node.setAlternativeID(zxid);
 
@@ -100,7 +108,7 @@ public class MWZooKeeperTree {
 
     }
 
-    public MWZooKeeperNode set(String path, long zxid, boolean wal) {
+    public synchronized MWZooKeeperNode set(String path, long zxid, boolean wal) {
         if (!wal)
             return set(path, zxid);
 
@@ -122,7 +130,7 @@ public class MWZooKeeperTree {
         }
     }
 
-    public boolean remove(String path) {
+    public synchronized boolean remove(String path) {
         path = preparePath(path);
 
         if (root == null)
@@ -142,7 +150,7 @@ public class MWZooKeeperTree {
         return root.remove(path);
     }
 
-    public boolean remove(String path, boolean wal) {
+    public synchronized boolean remove(String path, boolean wal) {
         if (!wal)
             return remove(path);
 
@@ -171,7 +179,7 @@ public class MWZooKeeperTree {
         return tmpRoot.removeUnconfirmed(path);
     }
 
-    public void dump(String file) throws IOException {
+    public synchronized void dump(String file) throws IOException {
         BufferedWriter bw = new BufferedWriter(new FileWriter(file));
 
         bw.write("digraph G {\n\tgraph [ordering=\"out\"];\n");

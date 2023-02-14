@@ -38,6 +38,7 @@ public class MWZooKeeperImpl {
 		response.setStat(node.getMetadata());
 		response.setClientID(request.getClientId());
 
+		System.out.println("[INFO] Read operation successful.");
 		return response;
 	}
 
@@ -110,6 +111,7 @@ public class MWZooKeeperImpl {
 
 	public MWZooKeeperResponse applyTxn(MWZooKeeperTxn txn, long zxid) {
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
+		response.setClientID(txn.getClientID());
 		MWZooKeeperOperation transactionType = txn.getTransactionType();
 		String path = txn.getPath();
 		byte[] newData = txn.getData();
@@ -141,6 +143,7 @@ public class MWZooKeeperImpl {
 			}
 		}
 
+		System.out.println("[INFO] Txn applied.");
 		return response;
 	}
 
