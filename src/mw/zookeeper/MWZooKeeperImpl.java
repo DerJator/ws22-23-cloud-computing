@@ -1,5 +1,6 @@
 package mw.zookeeper;
 
+import javax.ws.rs.DELETE;
 import java.util.HashMap;
 import java.util.UUID;
 
@@ -8,16 +9,13 @@ public class MWZooKeeperImpl {
 	/* Every node (ZKServer each) gets an object of this class, read requests are given to this object all the time,
 	write requests only if the server knows it is the leader or if version == -1
 	 */
-	private MWZooKeeperStat state;
-	private HashMap<String, byte[]> confirmedData;
+	private MWZooKeeperTree dataTree;
+
 	//Current changes is a Hashmap which only holds changes and is empty for replicas
-	private HashMap<String, byte[]> currentChanges;
 	private boolean isLeader;
 
 	public MWZooKeeperImpl() {
-		state = new MWZooKeeperStat();
-		confirmedData = new HashMap<>();
-		currentChanges = new HashMap<>();
+		dataTree = new MWZooKeeperTree();
 	}
 
 	/**
@@ -26,15 +24,18 @@ public class MWZooKeeperImpl {
 	 * @return response if action succeeded
 	 */
 	public MWZooKeeperResponse processReadRequest(MWZooKeeperRequest request) {
-		byte[] localData = confirmedData.get(request.getPath());
+		MWZooKeeperNode node = dataTree.get(request.getPath());
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
+		MWZooKeeperException exception = new MWZooKeeperException("No data found for given path.");
 
-		if(localData == null) {
-			response.setException(new MWZooKeeperException("No data found for given path."));
-		}
+		if(node == null)
+			return new MWZooKeeperResponse(request.getPath(), request.getData(), null, exception, request.getClientId());
+		if(node.getData() == null)
+			response.setException(exception);
+
 		response.setPath(request.getPath());
-		response.setData(localData);
-		response.setStat(state);
+		response.setData(node.getData());
+		response.setStat(node.getMetadata());
 		response.setClientID(request.getClientId());
 
 		System.out.println("[INFO] Read operation successful.");
@@ -48,72 +49,104 @@ public class MWZooKeeperImpl {
 	 * @return Transaction for write request
 	 */
 	public MWZooKeeperTxn processWriteRequest(MWZooKeeperRequest request, long zxid) {
-		// Check for version
-		if (request.getVersion() != this.state.getVersion() && request.getVersion() != -1) {
-			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, request.getPath(), request.getData(),
-					                  this.state.getVersion(), zxid, request.getClientId());
+		// check if there is any info on the node in the current data and if not, check info of confirmed data
+		String path = request.getPath();
+		byte[] data = request.getData();
+		MWZooKeeperOperation operation = request.getOperation();
+		UUID clientID = request.getClientId();
+		MWZooKeeperStat newMeta = new MWZooKeeperStat(request.getVersion() , System.currentTimeMillis(), zxid);
+
+		boolean success = false;
+
+		//Get current node to check if it exists, necessary because version check is needed before changing anything in tree
+		MWZooKeeperNode node = dataTree.get(path, true);
+		if(node == null && operation != MWZooKeeperOperation.CREATE) {
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, null, zxid, clientID);
+		}
+		// Check if request version matches node version. If versions don't match, return Error transaction with current version
+		if(operation != MWZooKeeperOperation.CREATE) {
+			MWZooKeeperStat nodeMeta = node.getMetadata();
+			if (!versionsValid(request.getVersion(), nodeMeta.getVersion())) {
+				return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, nodeMeta, zxid, clientID);
+			}
 		}
 
-		// Check if execution of operation can be done or if the state forbids it
-		MWZooKeeperOperation operation = request.getOperation();
+		// Apply operation to UNCONFIRMED state, if errors occur: success = false
+		switch(operation) {
+			case CREATE -> {
+				if(dataTree.add(path, true)) {
+					node = dataTree.get(path, true);
+					node.setMetadata(newMeta);
+					node.setData(data);
+					success = true;
+				}
+			}
+			case SET_DATA -> {
+				node = dataTree.set(path, zxid, true);
+				if(node != null) {
+					node.setData(data);
+					newMeta.incrVersion();
+					node.setMetadata(newMeta);
+					success = true;
+				}
+			}
+			case DELETE -> {
+				if(dataTree.remove(path, true)) {
+					success = true;
+					node = null;
+				}
+			}
+		}
 
-		// Write changes in currentChanges
-		// For DELETE, this sets the data entry in the node to null
-		currentChanges.put(request.getPath(), request.getData());
-
-		System.out.println("[INFO] Write operation successful.");
-		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), request.getVersion(), zxid, request.getClientId());
+		// Error upon creation, conditions not met
+		if (!success && node != null) {
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, node.getMetadata(), zxid, clientID);
+		} else if (!success) {
+			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, null, zxid, clientID);
+		}
+		newMeta = operation == MWZooKeeperOperation.DELETE ? null : node.getMetadata();
+		return new MWZooKeeperTxn(operation, path, data, newMeta, zxid, clientID);
 	}
 
 
-	// Apply transaction and delete the corresponding entry from currentChanges if isLeader
 	public MWZooKeeperResponse applyTxn(MWZooKeeperTxn txn, long zxid) {
 		MWZooKeeperResponse response = new MWZooKeeperResponse();
 		response.setClientID(txn.getClientID());
 		MWZooKeeperOperation transactionType = txn.getTransactionType();
 		String path = txn.getPath();
-		byte[] changedData = txn.getData();
+		byte[] newData = txn.getData();
 
-		// Check for version and error transaction
-		if (!(txn.getVersion() == -1 || txn.getVersion() == this.state.getVersion()))
-			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Versions did not match"), txn.getClientID());
-		if(transactionType == MWZooKeeperOperation.ERROR) {
-			MWZooKeeperException exception =
-					new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
-			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, exception, txn.getClientID());
-		}
-		if(!checkForValidData(txn.getTransactionType(), path)) {
-			return new MWZooKeeperResponse(txn.getPath(), txn.getData(), this.state, new MWZooKeeperException("Transaction is not applicable on current state."), txn.getClientID());
-		}
 
-		// Apply the transaction to the confirmed data and remove the changes from current changes
-		if(transactionType == MWZooKeeperOperation.DELETE) {
-			confirmedData.remove(path);
-		} else {
-			confirmedData.put(path, changedData);
+		// Apply the transaction to the confirmed data
+		// Check necessary?		return new MWZooKeeperResponse(path, newData, txn.getMetadata(), new MWZooKeeperException("Transaction is not applicable on current state."), txn.getClientID());
+		// Daten müssen nicht mehr gesetzt werden oder? Da nur der unconfirmed Zustand in den confirmed übergeht
+		MWZooKeeperNode node;
+		switch(transactionType){
+			case CREATE -> {
+				if(dataTree.add(path)) {
+					node = dataTree.get(path);
+					node.setData(newData);
+					node.setMetadata(txn.getMetadata());
+				}
+			}
+			case SET_DATA -> {
+				node = dataTree.set(path, txn.getMetadata().getLastModifiedZXID());
+				node.setData(newData);
+				node.setMetadata(txn.getMetadata());
+			}
+			case DELETE -> {
+				dataTree.remove(path);
+			}
+			case ERROR -> {
+				MWZooKeeperException exception = new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
+				return new MWZooKeeperResponse(path, txn.getData(), txn.getMetadata(), exception, txn.getClientID());
+			}
 		}
-		if(isLeader)
-			currentChanges.remove(path);
-		this.state.incrVersion(); // TODO: Maybe certain version numbers ought to be set
-		this.state.setLastModifiedZXID(zxid);
-		response.setStat(this.state);
 
 		System.out.println("[INFO] Txn applied.");
-
 		return response;
 	}
 
-
-	public boolean checkForValidData(MWZooKeeperOperation operation, String path) {
-		boolean keyIsEmpty = !confirmedData.containsKey(path);
-		if(operation == MWZooKeeperOperation.CREATE) {
-			String parentNode = path.replaceFirst("\\/[^\\/]+$", "");
-			return (confirmedData.containsKey(parentNode) || parentNode.equals("")) && keyIsEmpty;
-		}
-
-		// For (DELETE or SET_DATA) Check if there is an existing key to change/delete the value to
-		return !keyIsEmpty;
-	}
 
 
 	public void setLeader(){
@@ -124,5 +157,10 @@ public class MWZooKeeperImpl {
 	public void unsetLeader(){
 		this.isLeader = false;
 		// TODO: This needs to handle the currentChanges somehow
+	}
+
+
+	public boolean versionsValid(int requestVersion, int nodeVersion) {
+		return (requestVersion != nodeVersion) && (requestVersion != -1);
 	}
 }
