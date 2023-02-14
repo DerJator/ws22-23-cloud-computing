@@ -96,6 +96,8 @@ public class MWZooKeeperImpl {
 		this.state.setLastModifiedZXID(zxid);
 		response.setStat(this.state);
 
+		System.out.println("[INFO] Txn applied.");
+
 		return response;
 	}
 
