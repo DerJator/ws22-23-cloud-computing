@@ -34,6 +34,26 @@ public class MWZooKeeperTreeTester {
                 System.out.println(added);
                 break;
             }
+            case "ae":
+            case "addEphemeral": {
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean added;
+                added = tree.add(args[1], false, true);
+                System.out.println(added);
+                break;
+            }
+            case "aeu":
+            case "addEphemeralu": {
+                if (!checkArgsNum(args, 1))
+                    break;
+
+                boolean added;
+                added = tree.add(args[1], true, true);
+                System.out.println(added);
+                break;
+            }
             case "r":
             case "remove": {
                 if (!checkArgsNum(args, 1))
