@@ -110,12 +110,15 @@ public class MWZooKeeperImpl {
 
 
 	public MWZooKeeperResponse applyTxn(MWZooKeeperTxn txn, long zxid) {
-		MWZooKeeperResponse response = new MWZooKeeperResponse();
-		response.setClientID(txn.getClientID());
 		MWZooKeeperOperation transactionType = txn.getTransactionType();
 		String path = txn.getPath();
 		byte[] newData = txn.getData();
+		MWZooKeeperStat metadata = txn.getMetadata();
 
+		MWZooKeeperResponse response = new MWZooKeeperResponse();
+		response.setClientID(txn.getClientID());
+		response.setPath(path);
+		response.setStat(metadata);
 
 		// Apply the transaction to the confirmed data
 		// Check necessary?		return new MWZooKeeperResponse(path, newData, txn.getMetadata(), new MWZooKeeperException("Transaction is not applicable on current state."), txn.getClientID());
@@ -126,20 +129,20 @@ public class MWZooKeeperImpl {
 				if(dataTree.add(path)) {
 					node = dataTree.get(path);
 					node.setData(newData);
-					node.setMetadata(txn.getMetadata());
+					node.setMetadata(metadata);
 				}
 			}
 			case SET_DATA -> {
-				node = dataTree.set(path, txn.getMetadata().getLastModifiedZXID());
+				node = dataTree.set(path, metadata.getLastModifiedZXID());
 				node.setData(newData);
-				node.setMetadata(txn.getMetadata());
+				node.setMetadata(metadata);
 			}
 			case DELETE -> {
 				dataTree.remove(path);
 			}
 			case ERROR -> {
 				MWZooKeeperException exception = new MWZooKeeperException("The given transaction is an error transaction that cannot be applied!");
-				return new MWZooKeeperResponse(path, txn.getData(), txn.getMetadata(), exception, txn.getClientID());
+				return new MWZooKeeperResponse(path, newData, metadata, exception, txn.getClientID());
 			}
 		}
 
