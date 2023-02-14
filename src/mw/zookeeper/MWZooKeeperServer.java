@@ -206,8 +206,12 @@ public class MWZooKeeperServer implements ZabCallback {
 
     @Override
     public void deliverRequest(Serializable request) {
-        long zxid = zabNode.createZXID();
-        MWZooKeeperTxn txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
+        long zxid;
+        MWZooKeeperTxn txn;
+        synchronized(this) {
+            zxid = zabNode.createZXID();
+            txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
+        }
         zabNode.proposeTxn(txn, zxid);
         System.out.println("[INFO] Proposed txn.");
     }
