@@ -37,6 +37,7 @@ public class MWZooKeeperImpl {
 		response.setStat(state);
 		response.setClientID(request.getClientId());
 
+		System.out.println("[INFO] Read operation successful.");
 		return response;
 	}
 
@@ -60,6 +61,7 @@ public class MWZooKeeperImpl {
 		// For DELETE, this sets the data entry in the node to null
 		currentChanges.put(request.getPath(), request.getData());
 
+		System.out.println("[INFO] Write operation successful.");
 		return new MWZooKeeperTxn(operation, request.getPath(), request.getData(), request.getVersion(), zxid, request.getClientId());
 	}
 
