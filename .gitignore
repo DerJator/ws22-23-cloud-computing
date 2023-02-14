@@ -26,3 +26,4 @@ gruppe9_2.pem
 .idea/
 *.iml
 *.dot
+zookeeper-replica-addresses.txt

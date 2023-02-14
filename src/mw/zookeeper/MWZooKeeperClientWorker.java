@@ -1,10 +1,15 @@
 package mw.zookeeper;
 
 import java.io.EOFException;
+import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.LinkedBlockingQueue;
 
 public class MWZooKeeperClientWorker implements Runnable {
     private final Socket client;
@@ -12,7 +17,7 @@ public class MWZooKeeperClientWorker implements Runnable {
     private final ObjectInputStream in;
     private final MWZooKeeperServer server;
     private final UUID clientId;
-    public volatile MWZooKeeperResponse cachedResponse;
+    public volatile BlockingQueue<MWZooKeeperResponse> cachedResponse;
 
 
     public MWZooKeeperClientWorker(Socket clientSocket, MWZooKeeperServer server, UUID clientId) throws MWZooKeeperException{
@@ -25,7 +30,7 @@ public class MWZooKeeperClientWorker implements Runnable {
         } catch (Exception e) {
             throw new MWZooKeeperException(e.getMessage());
         }
-        this.cachedResponse = null;
+        this.cachedResponse = new LinkedBlockingQueue<>();
     }
     @Override
     public void run() {
@@ -37,22 +42,15 @@ public class MWZooKeeperClientWorker implements Runnable {
                     System.out.println("\t[SERVER-WORKER] Received request");
                     request.setClientId(this.clientId);
                     server.handleRequest(request);
-                    Thread.sleep(5000);
-                    System.out.println("\t[SERVER-WORKER] Sleep was not interrupted but is supposed to when response is coming in, need to look into that.");
-                } catch (InterruptedException wake) {
+                    MWZooKeeperResponse response = this.cachedResponse.take();
                     System.out.println("\t[SERVER-WORKER] Thread was woken up. Send response.");
-                    if(this.cachedResponse != null) {
-                        out.writeObject(this.cachedResponse);
-                        this.cachedResponse = null;
-                    } else {
-                        System.out.println("\t[SERVER-WORKER] Something went wrong, cachedResponse should have been set.");
-                    }
+                    out.writeObject(response);
                 } catch (EOFException e) {
                     System.out.printf("\t[SERVER-WORKER] It seems the socket is closed, interrupt Thread %s.%n", Thread.currentThread().getName());
                     server.removeClient(clientId.toString());
                     server.removeWorkerThread(clientId.toString());
                     break;
-                } 
+                } catch (IOException eio) {eio.printStackTrace();}
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -68,6 +66,6 @@ public class MWZooKeeperClientWorker implements Runnable {
 
     // TODO: I don't know if this method gets executed if the Thread is sleeping
     public void returnResponse(MWZooKeeperResponse response) {
-        this.cachedResponse = response;
+        this.cachedResponse.offer(response);
     }
 }

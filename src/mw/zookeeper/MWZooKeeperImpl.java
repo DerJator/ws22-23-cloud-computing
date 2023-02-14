@@ -61,12 +61,14 @@ public class MWZooKeeperImpl {
 		//Get current node to check if it exists, necessary because version check is needed before changing anything in tree
 		MWZooKeeperNode node = dataTree.get(path, true);
 		if(node == null && operation != MWZooKeeperOperation.CREATE) {
+			System.err.println("[ERROR] Selected node does not exist.");
 			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, null, zxid, clientID);
 		}
 		// Check if request version matches node version. If versions don't match, return Error transaction with current version
 		if(operation != MWZooKeeperOperation.CREATE) {
 			MWZooKeeperStat nodeMeta = node.getMetadata();
 			if (!versionsValid(request.getVersion(), nodeMeta.getVersion())) {
+				System.err.println("[ERROR] Invalid request version.");
 				return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, nodeMeta, zxid, clientID);
 			}
 		}
@@ -100,8 +102,10 @@ public class MWZooKeeperImpl {
 
 		// Error upon creation, conditions not met
 		if (!success && node != null) {
+			System.err.println("[ERROR] Another unknown error.");
 			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, node.getMetadata(), zxid, clientID);
 		} else if (!success) {
+			System.err.println("[ERROR] Unknown error.");
 			return new MWZooKeeperTxn(MWZooKeeperOperation.ERROR, path, data, null, zxid, clientID);
 		}
 		newMeta = operation == MWZooKeeperOperation.DELETE ? null : node.getMetadata();

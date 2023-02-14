@@ -134,10 +134,10 @@ public class MWZooKeeper {
 		// Create node
 		MWZooKeeperRequest createRequest = new MWZooKeeperRequest(MWZooKeeperOperation.CREATE, nodePath);
 		createRequest.setData(new byte[] {42});
+		createRequest.setVersion(0);
 		try {
 			response = instance.sendReceive(createRequest);
 			System.out.println("Got response: " + response.getPath());
-			instance.socketOutput.close();
 		} catch (MWZooKeeperException ze) {
 			System.out.println(ze.getMessage());
 		} catch(Exception e) {
@@ -149,10 +149,10 @@ public class MWZooKeeper {
 		for (int i = 0; i < 100; i++) {
 			MWZooKeeperRequest writeRequest = new MWZooKeeperRequest(MWZooKeeperOperation.SET_DATA, nodePath);
 			writeRequest.setData(new byte[]{42});
+			writeRequest.setVersion(i);
 			try {
 				response = instance.sendReceive(writeRequest);
 				System.out.println("Got response: " + response.getPath());
-				instance.socketOutput.close();
 			} catch (MWZooKeeperException ze) {
 				System.out.println(ze.getMessage());
 				return;
@@ -171,7 +171,6 @@ public class MWZooKeeper {
 			try {
 				response = instance.sendReceive(readRequest);
 				System.out.println("Got response: " + response.getPath());
-				instance.socketOutput.close();
 			} catch (MWZooKeeperException ze) {
 				System.out.println(ze.getMessage());
 				return;
@@ -179,6 +178,11 @@ public class MWZooKeeper {
 				e.printStackTrace();
 				return;
 			}
+		}
+		try {
+			instance.socketOutput.close();
+		} catch (IOException e) {
+			throw new RuntimeException(e);
 		}
 		long finishRead = System.nanoTime();
 		long timeElapsedRead = finishRead - startRead;
@@ -197,8 +201,8 @@ public class MWZooKeeper {
 		String serverIp = args[0];
 		int port = Integer.parseInt(args[1]);
 
-		simpleTest(serverIp, port);
-		// testReadWriteTime(serverIp, port);
+		// simpleTest(serverIp, port);
+		testReadWriteTime(serverIp, port);
 	}
 
 
