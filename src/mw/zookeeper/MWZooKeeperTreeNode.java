@@ -91,7 +91,7 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
         } else if (!child.isConfirmed()) {
             if (child.alternativeID == 0) {
                 child.confirm();
-                this.confirmedChildCount++;
+                ++this.confirmedChildCount;
             } else {
                 MWZooKeeperTreeNode confirmedChild = new MWZooKeeperTreeNode(this.tree);
                 confirmedChild.confirm();
@@ -250,11 +250,15 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
     }
 
     public void dump(BufferedWriter bw, String name) throws IOException {
-        dump(bw, name, false);
+        dump(bw, name, 0);
     }
 
-    public void dump(BufferedWriter bw, String name, boolean isAlternative) throws IOException {
-        String style = (!isAlternative) ? "filled" : "dotted";
+    // isAlternative =
+    // 0 : normal node, dump children
+    // 1 : alternative node, dump children
+    // 2 : alternative node, do not dump children
+    public void dump(BufferedWriter bw, String name, int isAlternative) throws IOException {
+        String style = (isAlternative < 1) ? "filled" : "dotted";
         String color = "black";
         if (this.isDeleted())
             color = "red";
@@ -267,13 +271,16 @@ public class MWZooKeeperTreeNode implements MWZooKeeperNode {
 
         for (String child : children.keySet()) {
             MWZooKeeperTreeNode c = children.get(child);
-            if (!isAlternative)
+            if (isAlternative < 2)
                 c.dump(bw, child);
             bw.write(String.format("\tnode_%d -> node_%d;\n", this.hashCode(), c.hashCode()));
         }
 
         if (this.hasWalAlternative()) {
-            this.walAlternative.dump(bw, name, true);
+            if (this.children == this.walAlternative.children)
+                this.walAlternative.dump(bw, name, 2);
+            else
+                this.walAlternative.dump(bw, name, 1);
             bw.write(String.format("\tnode_%d -> node_%d;\n", this.hashCode(), this.walAlternative.hashCode()));
         }
     }
