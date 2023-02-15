@@ -5,6 +5,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.ConnectException;
 import java.net.Socket;
+import java.util.Arrays;
 import java.util.Objects;
 
 
@@ -116,6 +117,7 @@ public class MWZooKeeper {
 	 */
 	public static void simpleTest(String serverIp, int port) {
 		MWZooKeeper instance = establishConnection(serverIp, port);
+		System.out.println("[INFO] Starting test.");
 		String nodePath = "/test";
 		MWZooKeeperResponse response;
 
@@ -215,11 +217,43 @@ public class MWZooKeeper {
 
 	/**
 	 * Test case to prove it is possible that Zookeper returns old data.
-	 * @param serverIp server ip
-	 * @param port port
+	 * @param createServerIp server ip of server who should receive the create request
+	 * @param createPort port of to server who should receive the create request
+	 * @param readServerIp server ip of server who should receive the read request
+	 * @param readPort port of to server who should receive the read request
 	 */
-	private static void testConsistency(String serverIp, int port) {
-		MWZooKeeper instance = establishConnection(serverIp, port);
+	private static void testConsistency(String createServerIp, int createPort, String readServerIp, int readPort) {
+		MWZooKeeper createInstance = establishConnection(createServerIp, createPort);
+		MWZooKeeper readInstance = establishConnection(readServerIp, readPort);
+		System.out.println("[INFO] Starting test.");
+		String nodePath = "/test";
+		MWZooKeeperResponse createResponse = null;
+		MWZooKeeperResponse readResponse = null;
+		String readData = null;
+
+		// Set up create and read request
+		MWZooKeeperRequest createRequest = new MWZooKeeperRequest(MWZooKeeperOperation.CREATE, nodePath);
+		createRequest.setData(new byte[] {42});
+		createRequest.setVersion(0);
+		MWZooKeeperRequest readRequest = new MWZooKeeperRequest(MWZooKeeperOperation.GET_DATA, nodePath);
+
+		// Send prepared requests
+		try {
+			createResponse = createInstance.sendReceive(createRequest);
+//			if (!Objects.equals(createResponse.getPath(), "/test"))
+//				System.err.println("[ERROR] Got unexpected response: " + createResponse.getPath());
+
+			readResponse = readInstance.sendReceive(readRequest);
+			readData = Arrays.toString(readResponse.getData());
+
+		} catch (MWZooKeeperException ze) {
+			System.out.println(ze.getMessage());
+		} catch(Exception e) {
+			e.printStackTrace();
+		}
+
+		System.out.printf("[INFO] %s\n", readData);
+
 	}
 
 	public static void main(String[] args) {
@@ -232,7 +266,7 @@ public class MWZooKeeper {
 
 		// simpleTest(serverIp, port);
 		// testReadWriteTime(serverIp, port);
-		// testConsistency(serverIp, port);
+		testConsistency(serverIp, port, "cip1e3.cip.cs.fau.de", 20000);
 	}
 
 
