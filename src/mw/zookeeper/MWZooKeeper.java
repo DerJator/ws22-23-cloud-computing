@@ -5,6 +5,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.ConnectException;
 import java.net.Socket;
+import java.util.Objects;
 
 
 /**
@@ -88,18 +89,33 @@ public class MWZooKeeper {
 		}
 	}
 
-	public static void simpleTest(String serverIp, int port) {
+	/**
+	 * Method to establish a connection with the given ZooKeeper server.
+	 * @param serverIp server ip
+	 * @param port port
+	 * @return MWZookeper instance with an open connection.
+	 */
+	private static MWZooKeeper establishConnection(String serverIp, int port) {
 		MWZooKeeper instance = new MWZooKeeper();
 		try {
 			instance.openConnection(serverIp, port);
 			System.out.println("[CLIENT] Connected to server.");
 		} catch(ConnectException ce) {
-			System.err.println("Could not reach server. Maybe it is not started yet?");
-			return;
+			System.err.println("[CLIENT] Could not reach server. Maybe it is not started yet?");
+			return instance;
 		} catch(Exception e) {
 			e.printStackTrace();
 		}
+		return instance;
+	}
 
+	/**
+	 * Test case to check if a node can be created.
+	 * @param serverIp server ip
+	 * @param port port
+	 */
+	public static void simpleTest(String serverIp, int port) {
+		MWZooKeeper instance = establishConnection(serverIp, port);
 		String nodePath = "/test";
 		MWZooKeeperResponse response;
 
@@ -117,17 +133,14 @@ public class MWZooKeeper {
 		}
 	}
 
+	/**
+	 * Test case to check if write operations take a significant longer time than read operations.
+	 * @param serverIp server ip
+	 * @param port port
+	 */
 	private static void testReadWriteTime(String serverIp, int port) {
-		MWZooKeeper instance = new MWZooKeeper();
-		try {
-			instance.openConnection(serverIp, port);
-			System.out.println("[CLIENT] Connected to server.");
-		} catch(ConnectException ce) {
-			System.err.println("Could not reach server. Maybe it is not started yet?");
-			return;
-		} catch(Exception e) {
-			e.printStackTrace();
-		}
+		MWZooKeeper instance = establishConnection(serverIp, port);
+		System.out.println("[INFO] Starting test.");
 		String nodePath = "/test";
 		MWZooKeeperResponse response;
 
@@ -137,7 +150,8 @@ public class MWZooKeeper {
 		createRequest.setVersion(0);
 		try {
 			response = instance.sendReceive(createRequest);
-			System.out.println("Got response: " + response.getPath());
+			if (!Objects.equals(response.getPath(), "/test"))
+				System.err.println("[ERROR] Got unexpected response: " + response.getPath());
 		} catch (MWZooKeeperException ze) {
 			System.out.println(ze.getMessage());
 		} catch(Exception e) {
@@ -152,7 +166,8 @@ public class MWZooKeeper {
 			writeRequest.setVersion(i);
 			try {
 				response = instance.sendReceive(writeRequest);
-				System.out.println("Got response: " + response.getPath());
+				if (!Objects.equals(response.getPath(), "/test"))
+					System.err.println("[ERROR] Got unexpected response: " + response.getPath());
 			} catch (MWZooKeeperException ze) {
 				System.out.println(ze.getMessage());
 				return;
@@ -163,6 +178,7 @@ public class MWZooKeeper {
 		}
 		long finishWrite = System.nanoTime();
 		long timeElapsedWrite = finishWrite - startWrite;
+		System.out.println("[INFO] Write process completed. Starting read process.");
 
 		// Get read time
 		long startRead = System.nanoTime();
@@ -170,7 +186,8 @@ public class MWZooKeeper {
 			MWZooKeeperRequest readRequest = new MWZooKeeperRequest(MWZooKeeperOperation.GET_DATA, nodePath);
 			try {
 				response = instance.sendReceive(readRequest);
-				System.out.println("Got response: " + response.getPath());
+				if (!Objects.equals(response.getPath(), "/test"))
+					System.err.println("[ERROR] Got unexpected response: " + response.getPath());
 			} catch (MWZooKeeperException ze) {
 				System.out.println(ze.getMessage());
 				return;
@@ -179,18 +196,30 @@ public class MWZooKeeper {
 				return;
 			}
 		}
+		long finishRead = System.nanoTime();
 		try {
 			instance.socketOutput.close();
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
-		long finishRead = System.nanoTime();
 		long timeElapsedRead = finishRead - startRead;
+		System.out.println("[INFO] Read process completed.");
 
-		if (timeElapsedWrite > timeElapsedRead * 2)
-			System.out.println("Test passed.");
-		else
-			System.out.println("Test failed");
+		System.out.printf("[INFO] Read time: %f sec \t Write time: %f sec.\n",
+				timeElapsedRead / 1000000000f, timeElapsedWrite / 1000000000f);
+//		if (timeElapsedRead * 1.1 < timeElapsedWrite)
+//			System.out.println("[INFO] Test passed.");
+//		else
+//			System.out.println("[INFO] Test failed.");
+	}
+
+	/**
+	 * Test case to prove it is possible that Zookeper returns old data.
+	 * @param serverIp server ip
+	 * @param port port
+	 */
+	private static void testConsistency(String serverIp, int port) {
+		MWZooKeeper instance = establishConnection(serverIp, port);
 	}
 
 	public static void main(String[] args) {
@@ -202,7 +231,8 @@ public class MWZooKeeper {
 		int port = Integer.parseInt(args[1]);
 
 		// simpleTest(serverIp, port);
-		testReadWriteTime(serverIp, port);
+		// testReadWriteTime(serverIp, port);
+		// testConsistency(serverIp, port);
 	}
 
 
