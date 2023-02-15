@@ -40,7 +40,7 @@ public class MWZooKeeperTreeTester {
                     break;
 
                 boolean added;
-                added = tree.add(args[1], false, true);
+                added = tree.add(args[1], false, true, "anon");
                 System.out.println(added);
                 break;
             }
@@ -50,7 +50,7 @@ public class MWZooKeeperTreeTester {
                     break;
 
                 boolean added;
-                added = tree.add(args[1], true, true);
+                added = tree.add(args[1], true, true, "anon");
                 System.out.println(added);
                 break;
             }
