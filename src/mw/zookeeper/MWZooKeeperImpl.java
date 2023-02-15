@@ -168,6 +168,6 @@ public class MWZooKeeperImpl {
 
 
 	public boolean versionsValid(int requestVersion, int nodeVersion) {
-		return (requestVersion != nodeVersion) && (requestVersion != -1);
+		return (requestVersion == nodeVersion) || (requestVersion == -1);
 	}
 }

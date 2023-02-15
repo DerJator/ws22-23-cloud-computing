@@ -103,7 +103,8 @@ public class MWZooKeeperServer implements ZabCallback {
 
     /** Forward write requests to the leader, work on read requests locally */
     public void handleRequest(MWZooKeeperRequest request) {
-        System.out.println("[INFO] Start to handle the request with status " + status);
+        System.out.println("[INFO] Start to handle the request with status " + status + " and request version " +
+                request.getVersion());
         MWZooKeeperResponse response;
         if(request.getOperation() != MWZooKeeperOperation.GET_DATA && this.status != ZabStatus.LEADING) {
             // A write request, forward request to leader
