@@ -3,10 +3,23 @@ package mw.zookeeper;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 public class MWZooKeeperTree {
     // root node of the tree
     private MWZooKeeperTreeNode root;
+
+    private Map<String, Set<String>> confirmedEphemerals;
+    private Map<String, Set<String>> walEphemerals;
+
+    public MWZooKeeperTree() {
+        root = null;
+        confirmedEphemerals = new HashMap<>();
+        walEphemerals = new HashMap<>();
+    }
 
     private String preparePath(String path) {
         if (path.charAt(0) == '/')
@@ -66,14 +79,20 @@ public class MWZooKeeperTree {
         return tmpRoot.addUnconfirmed(path);
     }
 
-    public synchronized boolean add(String path, boolean wal, boolean ephemeral) {
+    public synchronized boolean add(String path, boolean wal, boolean ephemeral, String ephemeralOwner) {
         if (!ephemeral)
             return add(path, wal);
 
         if (!add(path, wal))
             return false;
 
-        ((MWZooKeeperTreeNode) get(path, wal)).setEphemeral();
+        Map<String, Set<String>> ephemerals = (wal) ? this.walEphemerals : this.confirmedEphemerals;
+
+        MWZooKeeperTreeNode node = ((MWZooKeeperTreeNode) get(path, wal));
+        node.setEphemeral();
+        node.setEphemeralOwner(ephemeralOwner);
+        Set<String> ephemeralsOfOwner = ephemerals.putIfAbsent(ephemeralOwner, new HashSet<>());
+        ephemeralsOfOwner.add(path);
 
         return true;
     }
@@ -177,6 +196,24 @@ public class MWZooKeeperTree {
         }
 
         return tmpRoot.removeUnconfirmed(path);
+    }
+
+    public synchronized boolean removeEphemerals(String ephemeralOwner, boolean wal) {
+        boolean removedAtLeastOneNode = false;
+        Map<String, Set<String>> ephemerals = (wal) ? this.walEphemerals : this.confirmedEphemerals;
+        for (String nodePath : ephemerals.get(ephemeralOwner)) {
+            MWZooKeeperTreeNode node = ((MWZooKeeperTreeNode) get(nodePath, wal));
+            if (!node.isEphemeral())
+                continue;
+            if (!node.getEphemeralOwner().equals(ephemeralOwner))
+                continue;
+
+            if (remove(nodePath, wal))
+                removedAtLeastOneNode = true;
+        }
+        ephemerals.remove(ephemeralOwner);
+
+        return removedAtLeastOneNode;
     }
 
     public synchronized void dump(String file) throws IOException {
