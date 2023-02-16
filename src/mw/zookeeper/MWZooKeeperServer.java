@@ -106,25 +106,28 @@ public class MWZooKeeperServer implements ZabCallback {
         System.out.println("[INFO] Start to handle the request with status " + status + " and request version " +
                 request.getVersion());
         MWZooKeeperResponse response;
-        if(request.getOperation() != MWZooKeeperOperation.GET_DATA && this.status != ZabStatus.LEADING) {
+        if (request.getOperation() != MWZooKeeperOperation.GET_DATA && this.status != ZabStatus.LEADING) {
             // A write request, forward request to leader
             zabNode.forwardRequest(request);
-        } else if (request.getOperation() != MWZooKeeperOperation.GET_DATA){
+        } else if (request.getOperation() != MWZooKeeperOperation.GET_DATA) {
             // A write request and this node is leading, process request
-            long zxid = zabNode.createZXID();
-            MWZooKeeperTxn txn = zookeeper.processWriteRequest(request, zxid);
+            long zxid;
+            MWZooKeeperTxn txn;
+            synchronized (this) {
+                zxid = zabNode.createZXID();
+                txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
+            }
             zabNode.proposeTxn(txn, zxid);
         } else {
             // A read request, let this node work on it
             response = zookeeper.processReadRequest(request);
             UUID clientID = request.getClientId();
             MWZooKeeperClientWorker client = clients.get(clientID.toString());
-            if(client != null) {
-                client.returnResponse(response);    // TODO: Interrupt Thread
+            if (client != null) {
+                client.returnResponse(response); // TODO: Interrupt Thread
             }
         }
     }
-
 
     public static int checkPortFromString(String portString) {
         int port = -1;
@@ -197,7 +200,7 @@ public class MWZooKeeperServer implements ZabCallback {
         MWZooKeeperResponse response = zookeeper.applyTxn((MWZooKeeperTxn) txn, zxid);
         UUID clientID = response.getClientID();
         MWZooKeeperClientWorker client = clients.get(clientID.toString());
-        if(client != null) {
+        if (client != null) {
             client.cachedResponse.offer(response);
         } else {
             System.out.println("[INFO] No connection to the client for this txn.");
@@ -208,7 +211,7 @@ public class MWZooKeeperServer implements ZabCallback {
     public void deliverRequest(Serializable request) {
         long zxid;
         MWZooKeeperTxn txn;
-        synchronized(this) {
+        synchronized (this) {
             zxid = zabNode.createZXID();
             txn = zookeeper.processWriteRequest((MWZooKeeperRequest) request, zxid);
         }
